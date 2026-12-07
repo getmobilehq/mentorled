@@ -1,0 +1,17 @@
+<!-- @dsCard group="Data display" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ArtefactCard — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-grid', style: { gridTemplateColumns: 'repeat(3, 1fr)' } },
+  h(M.ArtefactCard, { sprint: 'Sprint 02', title: 'Cart drawer redesign', role: 'Frontend · React' }),
+  h(M.ArtefactCard, { sprint: 'Sprint 01', title: 'Onboarding research synthesis', role: 'Product · Notion' }),
+  h(M.ArtefactCard, { sprint: 'Sprint 01', title: 'Auth flow, magic link spec', role: 'Product · Notion' })));
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!-- @dsCard group="Data display" height=100 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Avatar — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var CA = { name: 'Chinonso A.', initials: 'CA' }, TO = { name: 'Tola Owolabi', initials: 'TO' }, AO = { name: 'Adaeze Okonkwo', initials: 'AO' }, RM = { name: 'Rita Mensah', initials: 'RM' };
+
+mount(h('div', { className: 'ml-pv ml-pv-row', style: { gap: 24 } },
+  h(M.Avatar, Object.assign({ size: 48, tone: 'brand' }, AO)), h(M.Avatar, Object.assign({ size: 36 }, TO)), h(M.Avatar, Object.assign({ size: 28, tone: 'solid' }, CA)),
+  h(M.AvatarGroup, null, [CA, TO, AO, RM].map(function (p) { return h(M.Avatar, Object.assign({ key: p.initials, size: 32 }, p)); }))));
+</script>
+</body>
+</html>

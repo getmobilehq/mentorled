@@ -1,0 +1,14 @@
+<!-- @dsCard group="Actions" height=90 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>IconButton — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-row' }, h(M.IconButton, { icon: 'menu', label: 'Open menu' }), h(M.IconButton, { icon: 'moon', label: 'Switch to dark theme' }), h(M.IconButton, { icon: 'bell', label: '3 notifications', badge: true }), h(M.IconButton, { icon: 'x', label: 'Close', size: 'sm' }), h(M.IconButton, { icon: 'chevron-right', label: 'Next page', size: 'sm', disabled: true })));
+</script>
+</body>
+</html>

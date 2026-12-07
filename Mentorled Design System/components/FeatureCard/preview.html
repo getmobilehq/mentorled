@@ -1,0 +1,19 @@
+<!-- @dsCard group="Marketing" height=330 width=1100 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FeatureCard — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var F = [['Mentorship', 'Mentorship.png', "Work on real projects that simulate the experiences you'll face in your career. Build a strong portfolio showcasing your skills and creativity."],
+  ['Networking', 'Networking.png', 'Join our community of like-minded peers and industry veterans. Build connections that will last throughout your career.'],
+  ['Job Placement', 'Frame-427320613-1.png', 'Leverage our partnerships with top tech companies for job placement opportunities. We connect you with employers looking for your skills.']];
+mount(h('div', { className: 'ml-pv ml-pv-grid', style: { gridTemplateColumns: 'repeat(3, 1fr)' } }, F.map(function (f) {
+  return h(M.FeatureCard, { key: f[0], title: f[0], media: h(M.ImageSlot, { label: 'Icon', ratio: '1' }), action: h(M.Button, { variant: 'link', iconRight: 'arrow-right' }, 'Read More') }, f[2]);
+})));
+</script>
+</body>
+</html>

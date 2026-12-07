@@ -686,6 +686,7 @@ export interface NotificationPreferencesResponse {
 
 // Dashboard overview (GET /api/analytics/overview)
 export interface DashboardOverview {
+  waiting?: { to_screen: number; to_decide: number; unreviewed_submissions: number };
   metrics: {
     total_applications: number;
     alumni: number;

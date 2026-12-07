@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+body { padding: 0; }
+.wash { background: #FFF1E2; padding: 26px 28px; display: flex; gap: 22px; align-items: center; position: relative; overflow: hidden; min-height: 100%; }
+.wash::before { content: ""; position: absolute; right: -30px; top: -30px; width: 140px; height: 140px; background: radial-gradient(circle, #F4A828 0%, transparent 70%); opacity: .35; }
+.placeholder { width: 180px; height: 140px; border-radius: 16px; background: repeating-linear-gradient(135deg, #FAD9CE 0 10px, #FDEFEA 10px 20px); display: flex; align-items: center; justify-content: center; color: #862C1B; font-family: var(--font-mono); font-size: 11px; flex: none; box-shadow: 0 8px 18px -6px rgba(60,38,18,.18); }
+.copy h3 { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: #1B2226; margin: 0 0 6px; letter-spacing: -0.01em; }
+.copy p { font-family: var(--font-sans); font-size: 13px; color: #3A4148; margin: 0 0 8px; line-height: 1.55; max-width: 380px; }
+.notes { font-family: var(--font-mono); font-size: 11px; color: #6F7780; }
+.star { position: absolute; left: 200px; top: 14px; color: #67C471; font-size: 28px; transform: rotate(-12deg); }
+</style>
+<div class="wash">
+  <div class="placeholder">Hero illustration</div>
+  <span class="star">✦</span>
+  <div class="copy">
+    <h3>Peachy, sunny, hands-on.</h3>
+    <p>Flat illustrations on a warm wash. A loose star or hand-drawn arrow in the corner. Greens and clays mix; whites stay rare.</p>
+    <div class="notes">background: bg-warm · accent shape: amber radial · star: green-400</div>
+  </div>
+</div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Filter, Check } from 'lucide-react';
+import { Button, Icon } from '@/components/mentorled';
 
 interface FilterOption {
   value: string;
@@ -58,49 +58,46 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
     .join(', ');
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="app-pop" ref={dropdownRef}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center space-x-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        className="ml-btn ml-btn--secondary ml-btn--sm"
+        style={{ fontWeight: 500 }}
       >
-        <Filter className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}:</span>
-        <span className="text-sm text-gray-600 dark:text-gray-400">
-          {selected.length > 0 ? selectedLabels : placeholder}
+        <Icon name="filter" size={16} />
+        <span>
+          {label}: {selected.length > 0 ? selectedLabels : placeholder}
         </span>
-        {selected.length > 0 && (
-          <span className="ml-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">
-            {selected.length}
-          </span>
-        )}
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
-          <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">Filter by {label}</span>
+        <div className="app-pop__panel" style={{ left: 0, right: 'auto', width: 256 }} role="listbox" aria-multiselectable="true" aria-label={`Filter by ${label}`}>
+          <div className="app-pop__head">
+            <h3>Filter by {label}</h3>
             {selected.length > 0 && (
-              <button
-                onClick={clearAll}
-                className="text-xs text-blue-600 hover:text-blue-700"
-              >
-                Clear all
-              </button>
+              <Button variant="link" size="sm" onClick={clearAll}>
+                Clear All
+              </Button>
             )}
           </div>
-          <div className="max-h-60 overflow-y-auto">
+          <div className="app-pop__list" style={{ maxHeight: 240 }}>
             {options.map((option) => {
               const isSelected = selected.includes(option.value);
               return (
                 <button
+                  type="button"
                   key={option.value}
+                  role="option"
+                  aria-selected={isSelected}
                   onClick={() => toggleOption(option.value)}
-                  className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
+                  className="app-menuitem"
+                  style={{ justifyContent: 'space-between', fontWeight: isSelected ? 600 : 400 }}
                 >
-                  <span className={isSelected ? 'text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-gray-300'}>
-                    {option.label}
-                  </span>
-                  {isSelected && <Check className="h-4 w-4 text-blue-600" />}
+                  <span>{option.label}</span>
+                  {isSelected && <Icon name="check" size={16} />}
                 </button>
               );
             })}

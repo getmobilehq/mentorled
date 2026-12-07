@@ -3,6 +3,7 @@
 import { useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { AnimatedIcon } from '@/components/mentorled';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -31,11 +32,9 @@ export function ProtectedRoute({ children, requireRole }: ProtectedRouteProps) {
   // Show loading state
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center gap-3 bg-sunken text-sm text-fg2" role="status">
+        <AnimatedIcon name="loader" size={24} />
+        Loading
       </div>
     );
   }

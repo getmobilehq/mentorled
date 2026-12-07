@@ -1,0 +1,469 @@
+{
+  "manifestVersion": 3,
+  "name": "Mentorled Design System",
+  "namespace": "Mentorled",
+  "files": [
+    "assets/Licenses/OFL-Hanken-Grotesk.txt",
+    "assets/Licenses/OFL-Host-Grotesk.txt",
+    "assets/Licenses/OFL-IBM-Plex-Mono.txt",
+    "assets/Licenses/README.md",
+    "assets/Logos/README.md",
+    "assets/notes/MIGRATION-REPORT.md",
+    "assets/notes/SKILL.from-standalone.md",
+    "assets/notes/SLOP-AUDIT.md",
+    "components/Agenda/README.md",
+    "components/AnimatedIcon/README.md",
+    "components/AppShell/README.md",
+    "components/ArtefactCard/README.md",
+    "components/Avatar/README.md",
+    "components/Badge/README.md",
+    "components/Banner/README.md",
+    "components/BarChart/README.md",
+    "components/BarList/README.md",
+    "components/Button/README.md",
+    "components/Calendar/README.md",
+    "components/Checkbox/README.md",
+    "components/Chip/README.md",
+    "components/DataTable/README.md",
+    "components/Dialog/README.md",
+    "components/DonutChart/README.md",
+    "components/EmptyState/README.md",
+    "components/EvaluationResult/README.md",
+    "components/FAQ/README.md",
+    "components/FeatureCard/README.md",
+    "components/Footer/README.md",
+    "components/Hero/README.md",
+    "components/Icon/README.md",
+    "components/IconButton/README.md",
+    "components/ImageSlot/README.md",
+    "components/Kanban/README.md",
+    "components/LineChart/README.md",
+    "components/Logo/README.md",
+    "components/MentorCard/README.md",
+    "components/Metric/README.md",
+    "components/Nav/README.md",
+    "components/PageHeader/README.md",
+    "components/Pagination/README.md",
+    "components/PingItem/README.md",
+    "components/ProgressBar/README.md",
+    "components/SearchField/README.md",
+    "components/Section/README.md",
+    "components/Select/README.md",
+    "components/Sidebar/README.md",
+    "components/Skeleton/README.md",
+    "components/Sparkline/README.md",
+    "components/SprintCard/README.md",
+    "components/SprintHeader/README.md",
+    "components/SprintSteps/README.md",
+    "components/StandupFeed/README.md",
+    "components/StatTile/README.md",
+    "components/StatusBadge/README.md",
+    "components/StepCard/README.md",
+    "components/SubmissionLink/README.md",
+    "components/Tabs/README.md",
+    "components/TaskCard/README.md",
+    "components/TextField/README.md",
+    "components/Timeline/README.md",
+    "components/WeekReport/README.md",
+    "components/WeekTrack/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "fonts/HankenGrotesk-Italic-Variable.woff2",
+    "fonts/HankenGrotesk-Variable.woff2",
+    "fonts/HostGrotesk-Variable.woff2",
+    "fonts/IBMPlexMono-Medium.woff2",
+    "fonts/IBMPlexMono-Regular.woff2",
+    "fonts/IBMPlexMono-SemiBold.woff2",
+    "tokens.css",
+    "uploads/Logo_white.svg",
+    "uploads/mentorled-logo-white.svg",
+    "uploads/mentorled-logo.svg"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18",
+      "global": "React"
+    },
+    {
+      "name": "react-dom",
+      "version": "18",
+      "global": "ReactDOM"
+    }
+  ],
+  "components": [
+    {
+      "name": "Logo",
+      "group": "Brand",
+      "summary": "The Mentorled wordmark, rendered from the supplied SVG files and never redrawn."
+    },
+    {
+      "name": "Icon",
+      "group": "Brand",
+      "summary": "Line icons on a 24px box with a 1.5px stroke and round caps, drawn in currentColor."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "The action control: one primary per view, in the logo green with ink text."
+    },
+    {
+      "name": "TextField",
+      "group": "Forms",
+      "summary": "A labelled single-line input with helper or error text."
+    },
+    {
+      "name": "Select",
+      "group": "Forms",
+      "summary": "A labelled native select."
+    },
+    {
+      "name": "Checkbox",
+      "group": "Forms",
+      "summary": "A single yes or no choice with its label."
+    },
+    {
+      "name": "SearchField",
+      "group": "Forms",
+      "summary": "The dashboard search input."
+    },
+    {
+      "name": "Badge",
+      "group": "Status",
+      "summary": "A short status or category label."
+    },
+    {
+      "name": "Chip",
+      "group": "Status",
+      "summary": "A selectable tag for skills and filters."
+    },
+    {
+      "name": "Avatar",
+      "group": "Data display",
+      "summary": "A person, shown as a photo or initials."
+    },
+    {
+      "name": "ProgressBar",
+      "group": "Status",
+      "summary": "A single measure of completion."
+    },
+    {
+      "name": "SprintSteps",
+      "group": "Status",
+      "summary": "Where a learner is in the six sprints."
+    },
+    {
+      "name": "ImageSlot",
+      "group": "Data display",
+      "summary": "An image frame that says so when the image is missing."
+    },
+    {
+      "name": "SprintCard",
+      "group": "Data display",
+      "summary": "One sprint's work, with progress and the people on it."
+    },
+    {
+      "name": "MentorCard",
+      "group": "Data display",
+      "summary": "A mentor, their role and, in the dashboard, the session slots they have open."
+    },
+    {
+      "name": "StatTile",
+      "group": "Data display",
+      "summary": "One number a learner tracks during a sprint."
+    },
+    {
+      "name": "TaskCard",
+      "group": "Data display",
+      "summary": "One task on the sprint board."
+    },
+    {
+      "name": "Kanban",
+      "group": "Data display",
+      "summary": "The sprint board: columns of TaskCards."
+    },
+    {
+      "name": "ArtefactCard",
+      "group": "Data display",
+      "summary": "One piece of shipped work in a learner's portfolio."
+    },
+    {
+      "name": "PingItem",
+      "group": "Data display",
+      "summary": "One message from a mentor in a feed."
+    },
+    {
+      "name": "StandupFeed",
+      "group": "Data display",
+      "summary": "The day's standup: a list of updates and a composer."
+    },
+    {
+      "name": "SprintHeader",
+      "group": "Dashboard",
+      "summary": "The band at the top of a dashboard view: what this is and how far along."
+    },
+    {
+      "name": "Sidebar",
+      "group": "Dashboard",
+      "summary": "The dashboard's navigation, on ink."
+    },
+    {
+      "name": "Nav",
+      "group": "Marketing",
+      "summary": "The marketing site's top bar."
+    },
+    {
+      "name": "Hero",
+      "group": "Marketing",
+      "summary": "The opening of a marketing page: one headline, one paragraph, one or two actions."
+    },
+    {
+      "name": "FeatureCard",
+      "group": "Marketing",
+      "summary": "One reason to choose Mentorled."
+    },
+    {
+      "name": "StepCard",
+      "group": "Marketing",
+      "summary": "One step in \"How Mentorled Works\"."
+    },
+    {
+      "name": "FAQ",
+      "group": "Marketing",
+      "summary": "Questions that open one at a time."
+    },
+    {
+      "name": "Footer",
+      "group": "Marketing",
+      "summary": "The marketing site's closing band, on ink."
+    },
+    {
+      "name": "AppShell",
+      "group": "Platform",
+      "summary": "The frame of the operations platform: grouped navigation, a top bar, and the page."
+    },
+    {
+      "name": "PageHeader",
+      "group": "Platform",
+      "summary": "The title band of a platform page."
+    },
+    {
+      "name": "Section",
+      "group": "Platform",
+      "summary": "A titled panel: the unit a platform page is built from."
+    },
+    {
+      "name": "Metric",
+      "group": "Platform",
+      "summary": "One headline number with the sentence that explains it."
+    },
+    {
+      "name": "DataTable",
+      "group": "Data",
+      "summary": "A searchable, sortable, exportable table that turns into cards on a phone."
+    },
+    {
+      "name": "Pagination",
+      "group": "Data",
+      "summary": "Previous and next, with where you are."
+    },
+    {
+      "name": "Tabs",
+      "group": "Platform",
+      "summary": "Switch between views of the same page."
+    },
+    {
+      "name": "BarChart",
+      "group": "Charts",
+      "summary": "Compare a quantity across a handful of categories."
+    },
+    {
+      "name": "BarList",
+      "group": "Charts",
+      "summary": "A ranked list with a bar per row, for long category names."
+    },
+    {
+      "name": "DonutChart",
+      "group": "Charts",
+      "summary": "Parts of one whole, when the parts are states."
+    },
+    {
+      "name": "Sparkline",
+      "group": "Charts",
+      "summary": "A trend at a glance, inside a Metric or a table cell."
+    },
+    {
+      "name": "StatusBadge",
+      "group": "Status",
+      "summary": "A pipeline status as a word people read, mapped from the stored value."
+    },
+    {
+      "name": "SubmissionLink",
+      "group": "Screening",
+      "summary": "A link an applicant or fellow submitted, recognised by where it points."
+    },
+    {
+      "name": "EvaluationResult",
+      "group": "Screening",
+      "summary": "An assisted evaluation of one application: the score, how it was reached, and a suggestion a person confirms."
+    },
+    {
+      "name": "Timeline",
+      "group": "Screening",
+      "summary": "What has happened to one applicant, in order."
+    },
+    {
+      "name": "Dialog",
+      "group": "Overlays",
+      "summary": "A focused task over the page."
+    },
+    {
+      "name": "Banner",
+      "group": "Overlays",
+      "summary": "A message about the state of the page or the result of an action."
+    },
+    {
+      "name": "EmptyState",
+      "group": "Overlays",
+      "summary": "What a list, table or panel shows when it has nothing."
+    },
+    {
+      "name": "Skeleton",
+      "group": "Overlays",
+      "summary": "A placeholder in the shape of content that is loading."
+    },
+    {
+      "name": "IconButton",
+      "group": "Actions",
+      "summary": "A control that is only an icon."
+    },
+    {
+      "name": "AnimatedIcon",
+      "group": "Brand",
+      "summary": "Seven icons that move, each for one meaning."
+    },
+    {
+      "name": "Calendar",
+      "group": "Progress",
+      "summary": "A month of daily activities."
+    },
+    {
+      "name": "Agenda",
+      "group": "Progress",
+      "summary": "One day's activities in order."
+    },
+    {
+      "name": "WeekTrack",
+      "group": "Progress",
+      "summary": "The twelve weeks of the programme, each with how much of it was completed."
+    },
+    {
+      "name": "LineChart",
+      "group": "Charts",
+      "summary": "A measure week on week."
+    },
+    {
+      "name": "WeekReport",
+      "group": "Progress",
+      "summary": "One week's report for one learner."
+    },
+    {
+      "name": "AdminDashboard",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "AnalyticsOverview",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "ApplicantJourney",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "Applicants",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "ComponentStates",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "Fellows",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "LearnerCalendar",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "LearnerDashboard",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "LearnerMobile",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "LearnerReports",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "MarketingHome",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "MobileViews",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "RiskDashboard",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "ScreeningDecision",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "ScreeningQueue",
+      "group": "Pages",
+      "page": true
+    },
+    {
+      "name": "Themes",
+      "group": "Pages",
+      "page": true
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "mentorled-logo.svg",
+        "Logo_white.svg",
+        "mentorled-logo-white.svg"
+      ]
+    },
+    {
+      "name": "Licenses"
+    },
+    {
+      "name": "notes"
+    }
+  ]
+}

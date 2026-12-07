@@ -2,30 +2,32 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDelete, apiErrorMessage } from '@/components/ui/ConfirmDelete';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { authAPI, notificationsAPI } from '@/lib/api';
 import { NotificationPreferenceItem } from '@/types';
+import { day } from '@/lib/labels';
 import {
-  User,
-  Shield,
-  Plus,
-  Lock,
-  CheckCircle,
-  XCircle,
-  Bell,
-  Mail,
-  Monitor,
-  Pencil,
-  Trash2,
-  KeyRound,
-  Search,
-} from 'lucide-react';
+  AnimatedIcon,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Checkbox,
+  DataTable,
+  EmptyState,
+  IconButton,
+  PageHeader,
+  SearchField,
+  Section,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Tabs,
+  TextField,
+} from '@/components/mentorled';
 
 interface UserRecord {
   id: string;
@@ -41,23 +43,25 @@ interface UserRecord {
 
 const ROLE_OPTIONS = ['admin', 'reviewer', 'viewer'];
 
+// Stored roles shown as the words people use for them
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
-  reviewer: 'Reviewer',
-  viewer: 'Viewer',
+  reviewer: 'Mentor',
+  viewer: 'Fellow',
+  applicant: 'Applicant',
   api: 'API',
 };
 
-const ROLE_BADGE_VARIANT: Record<string, 'success' | 'info' | 'default' | 'warning'> = {
-  admin: 'success',
-  reviewer: 'info',
-  viewer: 'default',
-  api: 'warning',
-};
+const roleLabel = (r: string) => ROLE_LABELS[r] || r;
+/** The assignable roles, plus the user's current one if it is not assignable here. */
+const roleOptions = (current?: string) =>
+  (current && !ROLE_OPTIONS.includes(current) ? [...ROLE_OPTIONS, current] : ROLE_OPTIONS).map((r) => ({ value: r, label: roleLabel(r) }));
+
+type TabId = 'account' | 'notifications' | 'users';
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'account' | 'notifications' | 'users'>('account');
+  const [activeTab, setActiveTab] = useState<TabId>('account');
 
   // Password change
   const [currentPassword, setCurrentPassword] = useState('');
@@ -86,6 +90,7 @@ export default function SettingsPage() {
   const [prefsLoading, setPrefsLoading] = useState(false);
   const [prefsSaving, setPrefsSaving] = useState(false);
   const [prefsSuccess, setPrefsSuccess] = useState('');
+  const [prefsSaved, setPrefsSaved] = useState(0);
 
   // Edit / reset password / delete user
   const { toast } = useToast();
@@ -99,6 +104,7 @@ export default function SettingsPage() {
   const [resetError, setResetError] = useState('');
   const [resetSaving, setResetSaving] = useState(false);
   const [deleteUser, setDeleteUser] = useState<UserRecord | null>(null);
+  const [usersSaved, setUsersSaved] = useState(0);
 
   const isAdmin = user?.role === 'admin';
 
@@ -185,6 +191,7 @@ export default function SettingsPage() {
       setCreateFullName('');
       setCreatePassword('');
       setCreateRole('viewer');
+      setUsersSaved((n) => n + 1);
       fetchUsers();
     } catch (err: any) {
       setCreateError(err?.response?.data?.detail || 'Failed to create user');
@@ -214,6 +221,7 @@ export default function SettingsPage() {
       });
       setEditUser(null);
       toast('User updated', 'success');
+      setUsersSaved((n) => n + 1);
       fetchUsers();
     } catch (err) {
       setEditError(apiErrorMessage(err, 'Failed to update user'));
@@ -232,6 +240,7 @@ export default function SettingsPage() {
       toast(`Password reset for ${resetUser.full_name}`, 'success');
       setResetUser(null);
       setResetPassword('');
+      setUsersSaved((n) => n + 1);
     } catch (err) {
       setResetError(apiErrorMessage(err, 'Failed to reset password'));
     } finally {
@@ -283,6 +292,7 @@ export default function SettingsPage() {
         }))
       );
       setPrefsSuccess('Preferences saved successfully');
+      setPrefsSaved((n) => n + 1);
     } catch {
       // silent
     } finally {
@@ -290,518 +300,424 @@ export default function SettingsPage() {
     }
   };
 
+
   const tabs = [
-    { key: 'account' as const, label: 'Account' },
-    { key: 'notifications' as const, label: 'Notifications' },
-    ...(isAdmin ? [{ key: 'users' as const, label: 'User Management' }] : []),
+    { id: 'account', label: 'Account' },
+    { id: 'notifications', label: 'Notifications' },
+    ...(isAdmin ? [{ id: 'users', label: 'User Management' }] : []),
+  ];
+
+  const userColumns = [
+    {
+      key: 'full_name',
+      label: 'User',
+      sortable: true,
+      render: (u: UserRecord) => (
+        <span className="ml-cell-row">
+          <Avatar name={u.full_name} size={32} />
+          <span className="ml-cell">
+            <b>
+              {u.full_name}
+              {u.id === user?.id && <span className="text-xs font-normal text-fg3"> (you)</span>}
+            </b>
+            <small>{u.email}</small>
+          </span>
+        </span>
+      ),
+      export: (u: UserRecord) => `${u.full_name} <${u.email}>`,
+    },
+    { key: 'username', label: 'Username', sortable: true, render: (u: UserRecord) => <span className="ml-num text-sm">{u.username}</span> },
+    {
+      key: 'role',
+      label: 'Role',
+      sortable: true,
+      sortValue: (u: UserRecord) => roleLabel(u.role),
+      export: (u: UserRecord) => roleLabel(u.role),
+      render: (u: UserRecord) => (
+        <select
+          className="ml-input ml-select"
+          style={{ minWidth: 120 }}
+          aria-label={`Role for ${u.full_name}`}
+          value={u.role}
+          onChange={(e) => handleUpdateRole(u.id, e.target.value)}
+          disabled={u.id === user?.id}
+        >
+          {roleOptions(u.role).map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>
+      ),
+    },
+    {
+      key: 'is_active',
+      label: 'Status',
+      sortable: true,
+      sortValue: (u: UserRecord) => (u.is_active ? 1 : 0),
+      export: (u: UserRecord) => (u.is_active ? 'Active' : 'Inactive'),
+      render: (u: UserRecord) => (u.is_active ? <StatusBadge status="active" /> : <Badge tone="danger" dot>Inactive</Badge>),
+    },
+    {
+      key: 'last_login',
+      label: 'Last login',
+      sortable: true,
+      export: (u: UserRecord) => (u.last_login ? day(u.last_login) : 'Never'),
+      render: (u: UserRecord) => <span className="ml-num text-sm">{u.last_login ? day(u.last_login) : 'Never'}</span>,
+    },
+    {
+      label: 'Actions',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (u: UserRecord) => (
+        <span className="ml-cell-row" style={{ justifyContent: 'flex-end' }}>
+          <IconButton icon="pen" size="sm" label={`Edit ${u.full_name}`} onClick={() => openEditUser(u)} />
+          <IconButton
+            icon="shield"
+            size="sm"
+            label={`Reset password for ${u.full_name}`}
+            onClick={() => { setResetUser(u); setResetPassword(''); setResetError(''); }}
+          />
+          {u.id !== user?.id && (
+            <>
+              <Button size="sm" variant="secondary" onClick={() => handleToggleActive(u.id, u.is_active)}>
+                {u.is_active ? 'Deactivate' : 'Activate'}
+              </Button>
+              <IconButton icon="trash" size="sm" label={`Delete ${u.full_name}`} onClick={() => setDeleteUser(u)} />
+            </>
+          )}
+        </span>
+      ),
+    },
   ];
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-          <p className="text-sm text-gray-600 mt-1">Manage your account, notifications, and platform users</p>
-        </div>
+      <PageHeader title="Settings" description="Manage your account, notifications and platform users." />
 
-        {/* Tabs */}
-        <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-8">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-green-500 text-green-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+      <Tabs tabs={tabs} active={activeTab} onChange={(id) => setActiveTab(id as TabId)} label="Settings sections" />
 
-        {/* Account Tab */}
-        {activeTab === 'account' && user && (
-          <div className="max-w-2xl space-y-6">
-            {/* Profile Info */}
-            <Card>
-              <div className="flex items-center gap-4 mb-6">
-                <div className="h-14 w-14 rounded-full bg-green-600 flex items-center justify-center shadow-sm">
-                  <span className="text-xl font-bold text-white">
-                    {user.full_name.charAt(0).toUpperCase()}
-                  </span>
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-gray-900">{user.full_name}</h2>
-                  <p className="text-sm text-gray-600">{user.email}</p>
-                </div>
-                <Badge variant={ROLE_BADGE_VARIANT[user.role] || 'default'} className="ml-auto">
-                  {ROLE_LABELS[user.role] || user.role}
-                </Badge>
+      {/* Account Tab */}
+      {activeTab === 'account' && user && (
+        <div className="ml-stack app-fade" style={{ maxWidth: 720 }}>
+          <Section title="Profile" action={<Badge tone="neutral">{roleLabel(user.role)}</Badge>}>
+            <div className="ml-stack" style={{ gap: 16 }}>
+              <div className="ml-cell-row" style={{ gap: 16 }}>
+                <Avatar name={user.full_name} size={56} />
+                <span className="ml-cell">
+                  <b>{user.full_name}</b>
+                  <small>{user.email}</small>
+                </span>
               </div>
-
-              <div className="space-y-3 border-t border-gray-100 pt-4">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">Email</span>
-                  <span className="text-gray-900 font-mono">{user.email}</span>
+              <dl className="divide-y divide-line border-t border-line text-sm">
+                <div className="flex justify-between py-3">
+                  <dt className="text-fg3">Email</dt>
+                  <dd className="ml-num text-fg1">{user.email}</dd>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">Role</span>
-                  <span className="text-gray-900 capitalize">{ROLE_LABELS[user.role] || user.role}</span>
+                <div className="flex justify-between py-3">
+                  <dt className="text-fg3">Role</dt>
+                  <dd className="text-fg1">{roleLabel(user.role)}</dd>
                 </div>
-              </div>
-            </Card>
-
-            {/* Change Password */}
-            <Card>
-              <div className="flex items-center gap-2 mb-4">
-                <Lock className="h-5 w-5 text-gray-400" />
-                <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
-              </div>
-
-              <form onSubmit={handleChangePassword} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                    required
-                    minLength={8}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                    required
-                    minLength={8}
-                  />
-                </div>
-
-                {passwordError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{passwordError}</div>
-                )}
-                {passwordSuccess && (
-                  <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">{passwordSuccess}</div>
-                )}
-
-                <Button type="submit" size="sm" disabled={passwordSaving}>
-                  {passwordSaving ? 'Changing...' : 'Change Password'}
-                </Button>
-              </form>
-            </Card>
-          </div>
-        )}
-
-        {/* Notifications Tab */}
-        {activeTab === 'notifications' && (
-          <div className="max-w-2xl space-y-6">
-            <Card>
-              <div className="flex items-center gap-2 mb-4">
-                <Bell className="h-5 w-5 text-gray-400" />
-                <h3 className="text-lg font-semibold text-gray-900">Notification Preferences</h3>
-              </div>
-              <p className="text-sm text-gray-500 mb-6">
-                Choose which notifications you receive in-app and via email.
-              </p>
-
-              {prefsLoading ? (
-                <div className="text-center py-8 text-gray-500">Loading preferences...</div>
-              ) : (
-                <>
-                  <div className="border border-gray-200 rounded-lg overflow-hidden">
-                    {/* Header */}
-                    <div className="grid grid-cols-[1fr,80px,80px] gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200">
-                      <span className="text-xs font-medium text-gray-500 uppercase">Notification Type</span>
-                      <span className="text-xs font-medium text-gray-500 uppercase text-center flex items-center justify-center gap-1">
-                        <Monitor className="h-3 w-3" /> In-App
-                      </span>
-                      <span className="text-xs font-medium text-gray-500 uppercase text-center flex items-center justify-center gap-1">
-                        <Mail className="h-3 w-3" /> Email
-                      </span>
-                    </div>
-
-                    {/* Rows */}
-                    {preferences.map((pref, idx) => (
-                      <div
-                        key={pref.notification_type}
-                        className={`grid grid-cols-[1fr,80px,80px] gap-2 px-4 py-3 items-center ${
-                          idx < preferences.length - 1 ? 'border-b border-gray-100' : ''
-                        }`}
-                      >
-                        <span className="text-sm font-medium text-gray-700">{pref.label}</span>
-                        <div className="flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePreference(idx, 'in_app_enabled')}
-                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                              pref.in_app_enabled ? 'bg-green-500' : 'bg-gray-300'
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform shadow-sm ${
-                                pref.in_app_enabled ? 'translate-x-4.5' : 'translate-x-0.5'
-                              }`}
-                              style={{ transform: pref.in_app_enabled ? 'translateX(18px)' : 'translateX(2px)' }}
-                            />
-                          </button>
-                        </div>
-                        <div className="flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePreference(idx, 'email_enabled')}
-                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                              pref.email_enabled ? 'bg-green-500' : 'bg-gray-300'
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform shadow-sm`}
-                              style={{ transform: pref.email_enabled ? 'translateX(18px)' : 'translateX(2px)' }}
-                            />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {prefsSuccess && (
-                    <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700 mt-4">
-                      {prefsSuccess}
-                    </div>
-                  )}
-
-                  <div className="mt-4">
-                    <Button size="sm" onClick={handleSavePreferences} disabled={prefsSaving}>
-                      {prefsSaving ? 'Saving...' : 'Save Preferences'}
-                    </Button>
-                  </div>
-                </>
-              )}
-            </Card>
-          </div>
-        )}
-
-        {/* User Management Tab (admin only) */}
-        {activeTab === 'users' && isAdmin && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shield className="h-5 w-5 text-gray-400" />
-                <h2 className="text-lg font-semibold text-gray-900">Platform Users</h2>
-                <Badge variant="default">{users.length} user{users.length !== 1 ? 's' : ''}</Badge>
-              </div>
-              <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="search"
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search users…"
-                  aria-label="Search users"
-                  className="w-48 rounded-lg border border-gray-300 bg-white py-1.5 pl-8 pr-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setCreateError('');
-                  setCreateOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Add User
-              </Button>
-              </div>
+              </dl>
             </div>
+          </Section>
 
-            {usersLoading ? (
-              <div className="text-center py-12 text-gray-500">Loading users...</div>
-            ) : (
-              <Card padding={false}>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-gray-200 bg-gray-50">
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">User</th>
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">Username</th>
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">Role</th>
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">Status</th>
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">Last Login</th>
-                        <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredUsers.length === 0 && (
-                        <tr><td colSpan={6} className="py-10 text-center text-sm text-gray-500">No users match “{userSearch}”</td></tr>
-                      )}
-                      {filteredUsers.map((u) => (
-                        <tr key={u.id} className="border-b border-gray-100 hover:bg-gray-50">
-                          <td className="py-3 px-4">
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">
-                                {u.full_name}
-                                {u.id === user?.id && <span className="ml-2 text-xs font-normal text-gray-400">(you)</span>}
-                              </p>
-                              <p className="text-xs text-gray-500">{u.email}</p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-sm text-gray-600 font-mono">{u.username}</td>
-                          <td className="py-3 px-4">
-                            <select
-                              value={u.role}
-                              onChange={(e) => handleUpdateRole(u.id, e.target.value)}
-                              disabled={u.id === user?.id}
-                              className="text-xs border border-gray-200 rounded px-2 py-1 bg-white disabled:opacity-50"
-                            >
-                              {ROLE_OPTIONS.map((r) => (
-                                <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="py-3 px-4">
-                            {u.is_active ? (
-                              <Badge variant="success">
-                                <CheckCircle className="h-3 w-3 mr-1" />
-                                Active
-                              </Badge>
-                            ) : (
-                              <Badge variant="danger">
-                                <XCircle className="h-3 w-3 mr-1" />
-                                Inactive
-                              </Badge>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-gray-500">
-                            {u.last_login
-                              ? new Date(u.last_login).toLocaleDateString()
-                              : 'Never'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => openEditUser(u)}
-                                aria-label={`Edit ${u.full_name}`}
-                                title="Edit"
-                                className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => { setResetUser(u); setResetPassword(''); setResetError(''); }}
-                                aria-label={`Reset password for ${u.full_name}`}
-                                title="Reset password"
-                                className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-amber-50 hover:text-amber-600"
-                              >
-                                <KeyRound className="h-4 w-4" />
-                              </button>
-                              {u.id !== user?.id && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={() => handleToggleActive(u.id, u.is_active)}
-                                  >
-                                    {u.is_active ? 'Deactivate' : 'Activate'}
-                                  </Button>
-                                  <button
-                                    onClick={() => setDeleteUser(u)}
-                                    aria-label={`Delete ${u.full_name}`}
-                                    title="Delete"
-                                    className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* Create User Modal */}
-        <Modal
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          title="Add New User"
-          size="md"
-        >
-          <form onSubmit={handleCreateUser} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  value={createFullName}
-                  onChange={(e) => setCreateFullName(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-                <input
-                  type="text"
-                  value={createUsername}
-                  onChange={(e) => setCreateUsername(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                  required
-                  minLength={3}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input
-                type="email"
-                value={createEmail}
-                onChange={(e) => setCreateEmail(e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
+          <Section title="Change password" description="Use at least 8 characters.">
+            <form onSubmit={handleChangePassword} className="ml-stack" style={{ gap: 16 }}>
+              <TextField
+                label="Current password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                autoComplete="current-password"
                 required
               />
-            </div>
+              <TextField
+                label="New password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
+              <TextField
+                label="Confirm new password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                <input
-                  type="password"
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                  required
-                  minLength={8}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                <select
-                  value={createRole}
-                  onChange={(e) => setCreateRole(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                >
-                  {ROLE_OPTIONS.map((r) => (
-                    <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {createError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{createError}</div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button size="sm" variant="secondary" type="button" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button size="sm" type="submit" disabled={createSaving}>
-                {createSaving ? 'Creating...' : 'Create User'}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-
-        {/* Edit User Modal */}
-        <Modal open={!!editUser} onOpenChange={(o) => !o && setEditUser(null)} title="Edit User" size="md">
-          {editUser && (
-            <form onSubmit={handleEditUser} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                  <input type="text" value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-                  <input type="text" value={editUser.username} disabled className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none bg-gray-50 text-gray-500" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                  <select value={editForm.role} onChange={(e) => setEditForm({ ...editForm, role: e.target.value })} disabled={editUser.id === user?.id} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none disabled:opacity-50">
-                    {ROLE_OPTIONS.map((r) => (
-                      <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <label className="flex h-[38px] items-center gap-2 text-sm text-gray-700">
-                    <input type="checkbox" checked={editForm.is_active} onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })} disabled={editUser.id === user?.id} className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500" />
-                    Active
-                  </label>
-                </div>
-              </div>
-              {editUser.id === user?.id && (
-                <p className="text-xs text-gray-500">You can&apos;t change your own role or deactivate yourself.</p>
+              {passwordError && <Banner tone="danger">{passwordError}</Banner>}
+              {passwordSuccess && (
+                <p className="ml-cell-row text-sm text-fg1" role="status">
+                  <AnimatedIcon name="check" size={18} />
+                  {passwordSuccess}
+                </p>
               )}
-              {editError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{editError}</div>}
-              <div className="flex justify-end gap-2 pt-2">
-                <Button size="sm" variant="secondary" type="button" onClick={() => setEditUser(null)}>Cancel</Button>
-                <Button size="sm" type="submit" disabled={editSaving}>{editSaving ? 'Saving...' : 'Save Changes'}</Button>
+
+              <div>
+                <Button type="submit" variant="primary" loading={passwordSaving} disabled={passwordSaving}>
+                  Change Password
+                </Button>
               </div>
             </form>
-          )}
-        </Modal>
+          </Section>
+        </div>
+      )}
 
-        {/* Reset Password Modal */}
-        <Modal open={!!resetUser} onOpenChange={(o) => !o && setResetUser(null)} title="Reset Password" description={resetUser ? `Set a new password for ${resetUser.full_name} (${resetUser.email}).` : undefined} size="sm">
-          <form onSubmit={handleResetPassword} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-              <input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required minLength={8} maxLength={72} autoComplete="new-password" />
-              <p className="mt-1 text-xs text-gray-500">At least 8 characters. Share it with the user securely.</p>
+      {/* Notifications Tab */}
+      {activeTab === 'notifications' && (
+        <div className="ml-stack app-fade" style={{ maxWidth: 720 }}>
+          <Section
+            title="Notification preferences"
+            description="Choose which notifications you receive in the app and by email."
+            flush
+          >
+            {prefsLoading ? (
+              <div className="p-6">
+                <Skeleton lines={6} />
+              </div>
+            ) : preferences.length === 0 ? (
+              <EmptyState icon="bell" title="No notification types">
+                Notification types appear here once the server reports them.
+              </EmptyState>
+            ) : (
+              <>
+                <div role="table" aria-label="Notification preferences" className="text-sm">
+                  <div role="row" className="grid grid-cols-[1fr,88px,88px] gap-2 border-b border-line px-6 py-3 font-medium text-fg3">
+                    <span role="columnheader">Notification</span>
+                    <span role="columnheader" className="text-center">In app</span>
+                    <span role="columnheader" className="text-center">Email</span>
+                  </div>
+                  {preferences.map((pref, idx) => (
+                    <div
+                      role="row"
+                      key={pref.notification_type}
+                      className={`grid grid-cols-[1fr,88px,88px] items-center gap-2 px-6 py-3 ${idx < preferences.length - 1 ? 'border-b border-line' : ''}`}
+                    >
+                      <span role="cell" className="font-medium text-fg1">{pref.label}</span>
+                      <span role="cell" className="flex justify-center">
+                        <Checkbox
+                          aria-label={`${pref.label} in app`}
+                          checked={pref.in_app_enabled}
+                          onChange={() => togglePreference(idx, 'in_app_enabled')}
+                          label={<span className="sr-only">In app</span>}
+                        />
+                      </span>
+                      <span role="cell" className="flex justify-center">
+                        <Checkbox
+                          aria-label={`${pref.label} by email`}
+                          checked={pref.email_enabled}
+                          onChange={() => togglePreference(idx, 'email_enabled')}
+                          label={<span className="sr-only">Email</span>}
+                        />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-3 border-t border-line px-6 py-4">
+                  <Button variant="primary" onClick={handleSavePreferences} loading={prefsSaving} disabled={prefsSaving}>
+                    Save Preferences
+                  </Button>
+                  {prefsSuccess && (
+                    <span className="ml-cell-row text-sm text-fg2" role="status">
+                      <AnimatedIcon key={prefsSaved} name="check" size={18} />
+                      {prefsSuccess}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </Section>
+        </div>
+      )}
+
+      {/* User Management Tab (admin only) */}
+      {activeTab === 'users' && isAdmin && (
+        <div className="app-fade">
+          <DataTable
+            title={
+              <span className="ml-cell-row">
+                Platform users
+                {usersSaved ? <AnimatedIcon key={usersSaved} name="check" size={18} label="Saved" /> : null}
+              </span>
+            }
+            columns={userColumns}
+            rows={filteredUsers}
+            search={false}
+            loading={usersLoading}
+            exportName="platform-users"
+            toolbar={
+              <>
+                <SearchField
+                  label="Search users"
+                  placeholder="Search users"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  iconLeft="plus"
+                  onClick={() => {
+                    setCreateError('');
+                    setCreateOpen(true);
+                  }}
+                >
+                  Add User
+                </Button>
+              </>
+            }
+            empty={
+              userSearch ? (
+                <EmptyState icon="search" title={`No users match "${userSearch}"`}>
+                  Try a name, email, username or role.
+                </EmptyState>
+              ) : (
+                <EmptyState icon="users" title="No users yet">
+                  Add a user to give someone access to the platform.
+                </EmptyState>
+              )
+            }
+          />
+        </div>
+      )}
+
+      {/* Create User Modal */}
+      <Modal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="Add New User"
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" type="button" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form="create-user-form" loading={createSaving} disabled={createSaving}>
+              Create User
+            </Button>
+          </>
+        }
+      >
+        <form id="create-user-form" onSubmit={handleCreateUser} className="ml-stack" style={{ gap: 16 }}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField label="Full name" type="text" value={createFullName} onChange={(e) => setCreateFullName(e.target.value)} required />
+            <TextField label="Username" type="text" value={createUsername} onChange={(e) => setCreateUsername(e.target.value)} required minLength={3} />
+          </div>
+          <TextField label="Email" type="email" value={createEmail} onChange={(e) => setCreateEmail(e.target.value)} required />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              label="Password"
+              type="password"
+              value={createPassword}
+              onChange={(e) => setCreatePassword(e.target.value)}
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+            <Select label="Role" value={createRole} onChange={(e) => setCreateRole(e.target.value)} options={roleOptions()} />
+          </div>
+          {createError && <Banner tone="danger">{createError}</Banner>}
+        </form>
+      </Modal>
+
+      {/* Edit User Modal */}
+      <Modal
+        open={!!editUser}
+        onOpenChange={(o) => !o && setEditUser(null)}
+        title="Edit User"
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" type="button" onClick={() => setEditUser(null)}>Cancel</Button>
+            <Button variant="primary" type="submit" form="edit-user-form" loading={editSaving} disabled={editSaving}>
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        {editUser && (
+          <form id="edit-user-form" onSubmit={handleEditUser} className="ml-stack" style={{ gap: 16 }}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextField label="Full name" type="text" value={editForm.full_name} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} required />
+              <TextField label="Username" type="text" value={editUser.username} disabled />
             </div>
-            {resetError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{resetError}</div>}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button size="sm" variant="secondary" type="button" onClick={() => setResetUser(null)}>Cancel</Button>
-              <Button size="sm" type="submit" disabled={resetSaving}>{resetSaving ? 'Saving...' : 'Reset Password'}</Button>
+            <TextField label="Email" type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} required />
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+              <Select
+                label="Role"
+                value={editForm.role}
+                onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                disabled={editUser.id === user?.id}
+                options={roleOptions(editUser.role)}
+              />
+              <div className="ml-field">
+                <span className="ml-field__label">Status</span>
+                <div className="flex h-10 items-center">
+                  <Checkbox
+                    label="Active"
+                    checked={editForm.is_active}
+                    onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })}
+                    disabled={editUser.id === user?.id}
+                  />
+                </div>
+              </div>
             </div>
+            {editUser.id === user?.id && (
+              <p className="text-xs text-fg3">You can&apos;t change your own role or deactivate yourself.</p>
+            )}
+            {editError && <Banner tone="danger">{editError}</Banner>}
           </form>
-        </Modal>
+        )}
+      </Modal>
 
-        {/* Delete User */}
-        <ConfirmDelete
-          open={!!deleteUser}
-          onOpenChange={(o) => !o && setDeleteUser(null)}
-          entity="user"
-          name={deleteUser ? `${deleteUser.full_name} (${deleteUser.email})` : undefined}
-          details="They will lose access immediately. Consider deactivating instead if you may need the account later."
-          onConfirm={() => authAPI.deleteUser(deleteUser!.id)}
-          onDeleted={() => { toast('User deleted', 'success'); fetchUsers(); }}
-        />
-      </div>
+      {/* Reset Password Modal */}
+      <Modal
+        open={!!resetUser}
+        onOpenChange={(o) => !o && setResetUser(null)}
+        title="Reset Password"
+        description={resetUser ? `Set a new password for ${resetUser.full_name} (${resetUser.email}).` : undefined}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" type="button" onClick={() => setResetUser(null)}>Cancel</Button>
+            <Button variant="primary" type="submit" form="reset-password-form" loading={resetSaving} disabled={resetSaving}>
+              Reset Password
+            </Button>
+          </>
+        }
+      >
+        <form id="reset-password-form" onSubmit={handleResetPassword} className="ml-stack" style={{ gap: 16 }}>
+          <TextField
+            label="New password"
+            type="password"
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+            required
+            minLength={8}
+            maxLength={72}
+            autoComplete="new-password"
+            help="At least 8 characters. Share it with the user securely."
+          />
+          {resetError && <Banner tone="danger">{resetError}</Banner>}
+        </form>
+      </Modal>
+
+      {/* Delete User */}
+      <ConfirmDelete
+        open={!!deleteUser}
+        onOpenChange={(o) => !o && setDeleteUser(null)}
+        entity="user"
+        name={deleteUser ? `${deleteUser.full_name} (${deleteUser.email})` : undefined}
+        details="They will lose access immediately. Consider deactivating instead if you may need the account later."
+        onConfirm={() => authAPI.deleteUser(deleteUser!.id)}
+        onDeleted={() => { toast('User deleted', 'success'); fetchUsers(); }}
+      />
     </AppLayout>
   );
 }

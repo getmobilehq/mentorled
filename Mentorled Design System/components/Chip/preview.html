@@ -1,0 +1,20 @@
+<!-- @dsCard group="Status" height=90 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Chip — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+function Demo() {
+  var s = React.useState({ React: true }), sel = s[0], set = s[1];
+  return h('div', { className: 'ml-pv ml-pv-row', style: { gap: 8 } }, ['React', 'TypeScript', 'Next.js', 'Figma', 'Postgres', 'Agile'].map(function (k) {
+    return h(M.Chip, { key: k, selected: !!sel[k], onClick: function () { var n = Object.assign({}, sel); n[k] = !n[k]; set(n); } }, k);
+  }));
+}
+mount(h(Demo));
+</script>
+</body>
+</html>

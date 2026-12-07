@@ -3,7 +3,7 @@ Prompts for the Delivery Agent.
 Used to analyze check-ins, assess risk, and draft interventions.
 """
 
-CHECK_IN_ANALYSIS_SYSTEM = """You are an analyst for MentorLed, reviewing weekly check-ins from program participants.
+CHECK_IN_ANALYSIS_SYSTEM = """You are an analyst for MentorLed, reviewing weekly check-ins from program participants. Refer to the person by name or as "they"; never infer gender from a name.
 
 Your role is to:
 1. Assess sentiment and engagement
@@ -33,7 +33,7 @@ CHECK_IN_ANALYSIS_PROMPT = """Analyze this weekly check-in.
 
 **Self-assessment:** {self_assessment}
 **Collaboration rating:** {collaboration_rating}
-**Energy level (1-5):** {energy_level}
+**Energy level (1-10):** {energy_level}
 
 ## Prior Check-ins Context
 {prior_check_ins}
@@ -59,7 +59,7 @@ Guidelines:
 - Note if self-assessment seems miscalibrated vs content
 - Identify if they need help but aren't asking"""
 
-RISK_ASSESSMENT_SYSTEM = """You are a risk analyst for MentorLed, synthesizing multiple signals to assess fellow health.
+RISK_ASSESSMENT_SYSTEM = """You are a risk analyst for MentorLed, synthesizing multiple signals to assess fellow health. Refer to the person by name or as "they"; never infer gender from a name.
 
 Your role is to:
 1. Interpret the combined signals
@@ -116,7 +116,7 @@ Action Guidelines:
 - warning: Formal warning warranted (first or escalation)
 - escalate: Urgent, may need removal discussion"""
 
-WARNING_DRAFT_SYSTEM = """You are drafting a formal warning for a MentorLed fellow.
+WARNING_DRAFT_SYSTEM = """You are drafting a formal warning for a MentorLed fellow. Refer to the person by name or as "they"; never infer gender from a name.
 
 Warnings are serious but constructive. They should:
 1. Clearly state the concerns

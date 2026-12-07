@@ -1,25 +1,27 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 import { mentorsAPI, mentorNotesAPI } from '@/lib/api';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { day, trackLabel, words } from '@/lib/labels';
 import {
-  Users,
-  AlertTriangle,
-  CheckCircle,
-  Activity,
-  Flag,
-  TrendingUp,
-  Shield,
-  FileText,
-  Plus,
-  Calendar,
-} from 'lucide-react';
+  Button,
+  DataTable,
+  EmptyState,
+  IconButton,
+  MentorCard,
+  Metric,
+  PageHeader,
+  ProgressBar,
+  Section,
+  Select,
+  TextField,
+  Timeline,
+} from '@/components/mentorled';
+import { RiskBadge, riskLabel } from '@/components/risk/RiskLevel';
 
 interface MentorProfile {
   id: string;
@@ -179,25 +181,11 @@ export default function MentorPage() {
     }
   };
 
-  const getRiskBadgeVariant = (level: string | null): 'success' | 'info' | 'warning' | 'danger' | 'default' => {
-    const map: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
-      on_track: 'success', monitor: 'info', at_risk: 'warning', critical: 'danger',
-    };
-    return map[level || ''] || 'default';
-  };
-
-  const getHealthColor = (value: number, thresholdGood: number, thresholdWarn: number) => {
-    if (value >= thresholdGood) return 'text-green-600';
-    if (value >= thresholdWarn) return 'text-yellow-600';
-    return 'text-red-600';
-  };
 
   if (loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center h-full">
-          <div className="text-gray-500">Loading mentor dashboard...</div>
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }
@@ -205,376 +193,291 @@ export default function MentorPage() {
   if (error || !mentor) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center h-full">
-          <Card className="max-w-md">
-            <div className="text-center py-8">
-              <AlertTriangle className="mx-auto h-12 w-12 text-yellow-500 mb-4" />
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">Dashboard Unavailable</h2>
-              <p className="text-sm text-gray-600">{error || 'No mentor profile found.'}</p>
-            </div>
-          </Card>
-        </div>
+        <PageHeader title="Mentor Dashboard" />
+        <Section>
+          <EmptyState icon="alert" title="Dashboard unavailable">
+            {error || 'No mentor profile found.'}
+          </EmptyState>
+        </Section>
       </AppLayout>
     );
   }
 
+  type Fellow = TeamHealth['fellows'][number];
+  const fellowColumns = [
+    {
+      key: 'name',
+      label: 'Fellow',
+      sortable: true,
+      render: (f: Fellow) => (
+        <span className="ml-cell">
+          <b>{f.name}</b>
+          <small>{f.email}</small>
+        </span>
+      ),
+    },
+    { key: 'role', label: 'Track', sortable: true, render: (f: Fellow) => trackLabel(f.role), export: (f: Fellow) => trackLabel(f.role) },
+    {
+      key: 'risk_level',
+      label: 'Risk',
+      sortable: true,
+      render: (f: Fellow) => <RiskBadge level={f.risk_level} />,
+      export: (f: Fellow) => riskLabel(f.risk_level),
+    },
+    {
+      key: 'attendance_score',
+      label: 'Attendance',
+      sortable: true,
+      align: 'right' as const,
+      render: (f: Fellow) => <span className="ml-num">{f.attendance_score}%</span>,
+    },
+    { key: 'warnings_count', label: 'Warnings', sortable: true, align: 'right' as const, render: (f: Fellow) => <span className="ml-num">{f.warnings_count}</span> },
+    { key: 'mentor_flags', label: 'Flags', sortable: true, align: 'right' as const, render: (f: Fellow) => <span className="ml-num">{f.mentor_flags}</span> },
+    {
+      label: '',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (f: Fellow) => (
+        <span className="ml-cell-row" style={{ justifyContent: 'flex-end' }}>
+          <Button size="sm" variant="ghost" iconLeft="pen" onClick={() => handleOpenNoteModal(f.id, f.name)}>
+            Add Note
+          </Button>
+          <Button size="sm" variant="ghost" iconLeft="file" onClick={() => handleViewFellowNotes(f.id)}>
+            Notes
+          </Button>
+          <Button size="sm" variant="secondary" iconLeft="flag" loading={flagging === f.id} onClick={() => handleFlag(f.id)}>
+            Flag
+          </Button>
+        </span>
+      ),
+    },
+  ];
+
+  const noteMeta = (note: any) =>
+    [note.mood ? `Mood: ${words(note.mood).toLowerCase()}` : null, note.next_meeting_date ? `Next meeting ${day(note.next_meeting_date)}` : null]
+      .filter(Boolean)
+      .join(' · ') || undefined;
+
+  const noteBody = (note: any, clamp = false) => (
+    <>
+      <span className={clamp ? 'line-clamp-2' : undefined} style={clamp ? undefined : { display: 'block' }}>
+        {note.content}
+      </span>
+      {note.action_items && note.action_items.length > 0 ? (
+        <span style={{ display: 'block', marginTop: 6 }}>
+          <b style={{ color: 'var(--fg1)', fontWeight: 600 }}>Action items: </b>
+          {note.action_items.join('; ')}
+        </span>
+      ) : null}
+    </>
+  );
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Mentor Dashboard</h1>
-          <p className="mt-1 text-gray-600">
-            Welcome, {mentor.name} &mdash; {mentor.stack} mentor ({mentor.teams.length} team{mentor.teams.length !== 1 ? 's' : ''})
-          </p>
-        </div>
+      <PageHeader
+        title="Mentor Dashboard"
+        description={`Welcome, ${mentor.name}. You mentor ${mentor.teams.length} ${mentor.teams.length === 1 ? 'team' : 'teams'}.`}
+        meta={`${mentor.stack} · ${notes.length} 1-on-1 ${notes.length === 1 ? 'note' : 'notes'}`}
+      />
 
-        {/* Team Health Cards */}
-        {mentor.teams.map(team => {
-          const health = teamHealth[team.id];
-          if (!health) return null;
+      <div className="ml-grid" style={{ ['--min' as string]: '280px' }}>
+        <MentorCard
+          name={mentor.name}
+          role={`${mentor.stack} mentor`}
+          meta={`${mentor.email} · capacity ${mentor.capacity} · ${words(mentor.status).toLowerCase()}`}
+          skills={mentor.teams.map(t => t.name)}
+        />
+      </div>
 
-          return (
-            <div key={team.id} className="space-y-4">
-              <h2 className="text-xl font-semibold text-gray-900">{team.name}</h2>
+      {/* Team health */}
+      {mentor.teams.map(team => {
+        const health = teamHealth[team.id];
+        if (!health) return null;
 
-              {/* Health Metrics */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                  <div className="flex items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
-                      <TrendingUp className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <div className="ml-3">
-                      <p className="text-xs font-medium text-gray-500">Sprint Delivery</p>
-                      <p className={`text-xl font-bold ${getHealthColor(health.sprint_delivery, 70, 40)}`}>
-                        {health.sprint_delivery}%
-                      </p>
-                      <p className="text-xs text-gray-400">{health.completed_sprints}/{health.total_sprints} sprints</p>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card>
-                  <div className="flex items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
-                      <Activity className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div className="ml-3">
-                      <p className="text-xs font-medium text-gray-500">Avg Attendance</p>
-                      <p className={`text-xl font-bold ${getHealthColor(health.avg_attendance, 85, 70)}`}>
-                        {health.avg_attendance}%
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card>
-                  <div className="flex items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-100">
-                      <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                    </div>
-                    <div className="ml-3">
-                      <p className="text-xs font-medium text-gray-500">At Risk</p>
-                      <p className={`text-xl font-bold ${health.at_risk_count > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                        {health.at_risk_count}
-                      </p>
-                      <p className="text-xs text-gray-400">of {health.fellow_count} fellows</p>
-                    </div>
-                  </div>
-                </Card>
-
-                <Card>
-                  <div className="flex items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
-                      <CheckCircle className="h-5 w-5 text-purple-600" />
-                    </div>
-                    <div className="ml-3">
-                      <p className="text-xs font-medium text-gray-500">Active Sprint</p>
-                      <p className="text-xl font-bold text-gray-900">
-                        {health.active_sprint ? `Sprint ${health.active_sprint}` : 'None'}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-
-              {/* Fellows Table */}
-              <Card padding={false}>
-                <CardHeader className="px-6 pt-6">
-                  <CardTitle>Fellows ({health.fellows.length})</CardTitle>
-                </CardHeader>
-                <CardContent className="px-0">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 border-y border-gray-200">
-                        <tr>
-                          <th className="px-6 py-3 text-left font-medium text-gray-500">Fellow</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-500">Role</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-500">Risk</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-500">Attendance</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-500">Warnings</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-500">Flags</th>
-                          <th className="px-4 py-3 text-right font-medium text-gray-500">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {health.fellows.map(fellow => (
-                          <tr key={fellow.id} className="hover:bg-gray-50">
-                            <td className="px-6 py-3">
-                              <div>
-                                <p className="font-medium text-gray-900">{fellow.name}</p>
-                                <p className="text-xs text-gray-500">{fellow.email}</p>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 capitalize">{fellow.role.replace('_', ' ')}</td>
-                            <td className="px-4 py-3">
-                              {fellow.risk_level ? (
-                                <Badge variant={getRiskBadgeVariant(fellow.risk_level)}>
-                                  {fellow.risk_level.replace('_', ' ')}
-                                </Badge>
-                              ) : (
-                                <span className="text-gray-400">-</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className={`font-semibold ${
-                                fellow.attendance_score >= 85 ? 'text-green-600' :
-                                fellow.attendance_score >= 70 ? 'text-yellow-600' : 'text-red-600'
-                              }`}>
-                                {fellow.attendance_score}%
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              {fellow.warnings_count > 0 ? (
-                                <Badge variant="warning">{fellow.warnings_count}</Badge>
-                              ) : (
-                                <span className="text-gray-400">0</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              {fellow.mentor_flags > 0 ? (
-                                <Badge variant="danger">{fellow.mentor_flags}</Badge>
-                              ) : (
-                                <span className="text-gray-400">0</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex gap-1 justify-end">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleOpenNoteModal(fellow.id, fellow.name)}
-                                  title="Add 1-on-1 Note"
-                                >
-                                  <FileText className="h-3 w-3" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleViewFellowNotes(fellow.id)}
-                                  title="View Notes"
-                                >
-                                  <Calendar className="h-3 w-3" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleFlag(fellow.id)}
-                                  disabled={flagging === fellow.id}
-                                >
-                                  <Flag className="mr-1 h-3 w-3" />
-                                  {flagging === fellow.id ? '...' : 'Flag'}
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          );
-        })}
-        {/* Recent Notes */}
-        <Card>
-          <CardHeader className="px-6 pt-6">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-indigo-600" />
-                My 1-on-1 Notes ({notes.length})
-              </CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {notes.length === 0 ? (
-              <p className="text-sm text-gray-400 py-4 text-center">No notes yet. Click the note icon next to a fellow to create one.</p>
-            ) : (
-              <div className="space-y-3">
-                {notes.slice(0, 8).map((note: any) => (
-                  <div key={note.id} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-sm font-medium text-gray-900">{note.fellow_name}</span>
-                      <div className="flex items-center gap-2">
-                        {note.mood && (
-                          <Badge variant="secondary">{note.mood}</Badge>
-                        )}
-                        <span className="text-xs text-gray-500">{new Date(note.created_at).toLocaleDateString()}</span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-600 line-clamp-2">{note.content}</p>
-                    {note.action_items && note.action_items.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {note.action_items.map((item: string, i: number) => (
-                          <span key={i} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">{item}</span>
-                        ))}
-                      </div>
-                    )}
-                    {note.next_meeting_date && (
-                      <p className="text-xs text-gray-400 mt-1">Next meeting: {note.next_meeting_date}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Fellow Notes Drawer */}
-        {viewingNotes && (
-          <Modal
-            open={!!viewingNotes}
-            onOpenChange={() => setViewingNotes(null)}
-            title="Fellow Notes History"
-            size="lg"
-          >
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-              {fellowNotes.length === 0 ? (
-                <p className="text-sm text-gray-400 py-4 text-center">No notes for this fellow yet.</p>
-              ) : (
-                fellowNotes.map((note: any) => (
-                  <div key={note.id} className="rounded-lg border p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        {note.mood && <Badge variant="secondary">{note.mood}</Badge>}
-                        <span className="text-xs text-gray-500">{new Date(note.created_at).toLocaleDateString()}</span>
-                      </div>
-                      {note.next_meeting_date && (
-                        <span className="text-xs text-gray-400">Next: {note.next_meeting_date}</span>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-700">{note.content}</p>
-                    {note.action_items && note.action_items.length > 0 && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium text-gray-600 mb-1">Action Items:</p>
-                        <ul className="space-y-1">
-                          {note.action_items.map((item: string, i: number) => (
-                            <li key={i} className="text-sm text-gray-600 flex items-start gap-2">
-                              <CheckCircle className="h-3 w-3 mt-0.5 flex-shrink-0 text-green-500" />
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="flex justify-end pt-4 border-t mt-4">
-              <Button variant="secondary" onClick={() => setViewingNotes(null)}>Close</Button>
-            </div>
-          </Modal>
-        )}
-
-        {/* Create Note Modal */}
-        <Modal
-          open={noteModalOpen}
-          onOpenChange={setNoteModalOpen}
-          title={`1-on-1 Note — ${selectedFellowForNote?.name || ''}`}
-          size="lg"
-        >
-          <div className="space-y-4">
+        return (
+          <div key={team.id} className="ml-stack">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Meeting Notes *</label>
-              <textarea
-                rows={4}
-                value={noteForm.content}
-                onChange={e => setNoteForm(prev => ({ ...prev, content: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="What was discussed in this 1-on-1..."
+              <h2 className="ml-section__title" style={{ fontSize: 18, lineHeight: '26px' }}>{team.name}</h2>
+              <p className="ml-section__desc">
+                {health.fellow_count} {health.fellow_count === 1 ? 'fellow' : 'fellows'}
+                {health.active_sprint ? ` · sprint ${health.active_sprint} active` : ' · no sprint active'}
+              </p>
+            </div>
+
+            <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+              <Metric label="Sprint delivery" value={health.sprint_delivery} unit="%" note={`${health.completed_sprints} of ${health.total_sprints} sprints completed`}>
+                <ProgressBar value={health.sprint_delivery} size="sm" name={`${team.name} sprint delivery`} />
+              </Metric>
+              <Metric label="Average attendance" value={health.avg_attendance} unit="%">
+                <ProgressBar value={health.avg_attendance} size="sm" name={`${team.name} average attendance`} />
+              </Metric>
+              <Metric label="At risk" value={health.at_risk_count} note={`of ${health.fellow_count} fellows`} />
+              <Metric
+                label="Active sprint"
+                value={health.active_sprint ? `Sprint ${health.active_sprint}` : 'None'}
+                note={`${health.total_sprints} sprints planned`}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Action Items</label>
-              <div className="space-y-2">
-                {noteForm.action_items.map((item, i) => (
-                  <div key={i} className="flex gap-2">
-                    <input
-                      type="text"
+
+            <DataTable
+              title={`${team.name} fellows`}
+              columns={fellowColumns}
+              rows={health.fellows}
+              searchPlaceholder="Search by name or email"
+              searchKeys={['name', 'email', 'role']}
+              exportName={`${team.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-fellows`}
+              empty={
+                <EmptyState icon="users" title="No fellows on this team">
+                  Fellows appear here once they are assigned to {team.name}.
+                </EmptyState>
+              }
+            />
+          </div>
+        );
+      })}
+
+      {/* Recent notes */}
+      <Section
+        title="Your 1-on-1 Notes"
+        description={notes.length > 8 ? `The 8 latest of ${notes.length}` : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}
+      >
+        {notes.length === 0 ? (
+          <EmptyState icon="file" title="No notes yet">
+            Use Add Note next to a fellow to record a 1-on-1.
+          </EmptyState>
+        ) : (
+          <Timeline
+            items={notes.slice(0, 8).map((note: any) => ({
+              title: note.fellow_name,
+              time: day(note.created_at),
+              icon: 'message',
+              body: noteBody(note, true),
+              meta: noteMeta(note),
+            }))}
+          />
+        )}
+      </Section>
+
+      {/* Fellow notes history */}
+      {viewingNotes && (
+        <Modal
+          open={!!viewingNotes}
+          onOpenChange={() => setViewingNotes(null)}
+          title="Fellow Notes"
+          description="Every 1-on-1 note recorded for this fellow"
+          size="lg"
+          footer={<Button variant="ghost" onClick={() => setViewingNotes(null)}>Close</Button>}
+        >
+          {fellowNotes.length === 0 ? (
+            <EmptyState icon="file" title="No notes yet">
+              No 1-on-1 notes have been recorded for this fellow.
+            </EmptyState>
+          ) : (
+            <Timeline
+              items={fellowNotes.map((note: any) => ({
+                title: `1-on-1 on ${day(note.created_at)}`,
+                time: note.next_meeting_date ? `Next ${day(note.next_meeting_date)}` : undefined,
+                icon: 'message',
+                body: noteBody(note),
+                meta: note.mood ? `Mood: ${words(note.mood).toLowerCase()}` : undefined,
+              }))}
+            />
+          )}
+        </Modal>
+      )}
+
+      {/* Create note */}
+      <Modal
+        open={noteModalOpen}
+        onOpenChange={setNoteModalOpen}
+        title="Add 1-on-1 Note"
+        description={selectedFellowForNote?.name || undefined}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setNoteModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveNote} loading={savingNote} disabled={!noteForm.content.trim()}>
+              Save Note
+            </Button>
+          </>
+        }
+      >
+        <div className="ml-stack" style={{ gap: 20 }}>
+          <div className="ml-field">
+            <label className="ml-field__label" htmlFor="note-content">Meeting notes (required)</label>
+            <textarea
+              id="note-content"
+              className="ml-input"
+              rows={4}
+              value={noteForm.content}
+              onChange={e => setNoteForm(prev => ({ ...prev, content: e.target.value }))}
+              placeholder="What you discussed in this 1-on-1"
+            />
+          </div>
+
+          <div className="ml-field">
+            <span className="ml-field__label">Action items</span>
+            <div className="ml-stack" style={{ gap: 8 }}>
+              {noteForm.action_items.map((item, i) => (
+                <div key={i} className="ml-cell-row" style={{ flexWrap: 'nowrap', width: '100%' }}>
+                  <div style={{ flex: 1 }}>
+                    <TextField
+                      aria-label={`Action item ${i + 1}`}
                       value={item}
                       onChange={e => {
                         const updated = [...noteForm.action_items];
                         updated[i] = e.target.value;
                         setNoteForm(prev => ({ ...prev, action_items: updated }));
                       }}
-                      className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                      placeholder="Action item..."
+                      placeholder="Action item"
                     />
-                    {noteForm.action_items.length > 1 && (
-                      <button
-                        onClick={() => setNoteForm(prev => ({ ...prev, action_items: prev.action_items.filter((_, idx) => idx !== i) }))}
-                        className="text-red-400 hover:text-red-600 text-sm px-2"
-                      >x</button>
-                    )}
                   </div>
-                ))}
-                <button
+                  {noteForm.action_items.length > 1 && (
+                    <IconButton
+                      icon="x"
+                      size="sm"
+                      label={`Remove action item ${i + 1}`}
+                      onClick={() => setNoteForm(prev => ({ ...prev, action_items: prev.action_items.filter((_, idx) => idx !== i) }))}
+                    />
+                  )}
+                </div>
+              ))}
+              <div>
+                <Button
+                  variant="link"
+                  size="sm"
+                  iconLeft="plus"
                   onClick={() => setNoteForm(prev => ({ ...prev, action_items: [...prev.action_items, ''] }))}
-                  className="text-xs text-green-600 hover:text-green-800"
-                >+ Add action item</button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Mood</label>
-                <select
-                  value={noteForm.mood}
-                  onChange={e => setNoteForm(prev => ({ ...prev, mood: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                 >
-                  <option value="">Select mood...</option>
-                  <option value="positive">Positive</option>
-                  <option value="neutral">Neutral</option>
-                  <option value="concerned">Concerned</option>
-                  <option value="struggling">Struggling</option>
-                </select>
+                  Add Action Item
+                </Button>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Next Meeting Date</label>
-                <input
-                  type="date"
-                  value={noteForm.next_meeting_date}
-                  onChange={e => setNoteForm(prev => ({ ...prev, next_meeting_date: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="secondary" onClick={() => setNoteModalOpen(false)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={handleSaveNote}
-                disabled={savingNote || !noteForm.content.trim()}
-              >
-                {savingNote ? 'Saving...' : 'Save Note'}
-              </Button>
             </div>
           </div>
-        </Modal>
-      </div>
+
+          <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+            <Select
+              label="Mood"
+              value={noteForm.mood}
+              onChange={e => setNoteForm(prev => ({ ...prev, mood: e.target.value }))}
+              options={[
+                { value: '', label: 'Select a mood' },
+                { value: 'positive', label: 'Positive' },
+                { value: 'neutral', label: 'Neutral' },
+                { value: 'concerned', label: 'Concerned' },
+                { value: 'struggling', label: 'Struggling' },
+              ]}
+            />
+            <TextField
+              label="Next meeting date"
+              type="date"
+              value={noteForm.next_meeting_date}
+              onChange={e => setNoteForm(prev => ({ ...prev, next_meeting_date: e.target.value }))}
+            />
+          </div>
+        </div>
+      </Modal>
     </AppLayout>
   );
 }

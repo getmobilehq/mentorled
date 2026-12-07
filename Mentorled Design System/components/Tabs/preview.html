@@ -1,0 +1,14 @@
+<!-- @dsCard group="Platform" height=90 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tabs — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+function Demo() { var s = React.useState('overview'); return h('div', { className: 'ml-pv' }, h(M.Tabs, { active: s[0], onChange: s[1], tabs: [{ id: 'overview', label: 'Overview' }, { id: 'pipeline', label: 'Pipeline', count: 550 }, { id: 'fellows', label: 'Fellows & Risk', count: 59 }, { id: 'challenges', label: 'Challenges', count: 6 }, { id: 'ai', label: 'AI Performance' }] })); } mount(h(Demo));
+</script>
+</body>
+</html>

@@ -1,36 +1,24 @@
+'use client';
+
 import React from 'react';
-import { Inbox } from 'lucide-react';
-import { Button } from './Button';
+import { EmptyState as MlEmptyState, Button } from '@/components/mentorled';
 
 interface EmptyStateProps {
-  icon?: React.ElementType;
+  /** A Mentorled icon name. Lucide components from older call sites fall back to the default icon. */
+  icon?: string | React.ElementType;
   title: string;
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({
-  icon: Icon = Inbox,
-  title,
-  description,
-  actionLabel,
-  onAction,
-}) => {
-  return (
-    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-      <div className="h-16 w-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-        <Icon className="h-8 w-8 text-gray-400 dark:text-gray-500" />
-      </div>
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{title}</h3>
-      {description && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-sm mb-4">{description}</p>
-      )}
-      {actionLabel && onAction && (
-        <Button variant="primary" size="sm" onClick={onAction}>
-          {actionLabel}
-        </Button>
-      )}
-    </div>
-  );
-};
+/** An empty panel says why it is empty and, where it can, what to do next. */
+export const EmptyState: React.FC<EmptyStateProps> = ({ icon, title, description, actionLabel, onAction }) => (
+  <MlEmptyState
+    icon={typeof icon === 'string' ? icon : 'search'}
+    title={title}
+    action={actionLabel && onAction ? <Button size="sm" onClick={onAction}>{actionLabel}</Button> : undefined}
+  >
+    {description}
+  </MlEmptyState>
+);

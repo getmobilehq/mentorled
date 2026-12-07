@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bar { border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-xs); border: 1px solid transparent; }
+.dot { width: 12px; height: 12px; border-radius: 999px; flex: none; }
+.bar .name { font-weight: 700; font-size: 14px; }
+.bar .desc { font-size: 11px; color: var(--fg3); font-family: var(--font-mono); }
+</style>
+<div class="grid">
+  <div class="bar" style="background:#ECFAEE; border-color:#A6E5B1">
+    <div class="dot" style="background:#3FAE57"></div>
+    <div><div class="name" style="color:#226C33">Success</div><div class="desc">--success #3FAE57</div></div>
+  </div>
+  <div class="bar" style="background:#FFF6E6; border-color:#FCD583">
+    <div class="dot" style="background:#F4A828"></div>
+    <div><div class="name" style="color:#71430A">Warning</div><div class="desc">--warning #F4A828</div></div>
+  </div>
+  <div class="bar" style="background:#FDECE7; border-color:#F4B39E">
+    <div class="dot" style="background:#C8412C"></div>
+    <div><div class="name" style="color:#862C1B">Danger</div><div class="desc">--danger #C8412C</div></div>
+  </div>
+  <div class="bar" style="background:#EEF0FB; border-color:#ADB6E5">
+    <div class="dot" style="background:#3F4C99"></div>
+    <div><div class="name" style="color:#1F2657">Info</div><div class="desc">--info #3F4C99</div></div>
+  </div>
+</div>
+<div style="margin-top:14px; font-size:11px; color:var(--fg3); font-family:var(--font-mono)">Pair each foreground with its matching <code>-bg</code> token (e.g. <code>--success-bg</code>) for the soft surface variant shown here.</div>

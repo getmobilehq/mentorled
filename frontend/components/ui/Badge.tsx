@@ -1,66 +1,82 @@
+'use client';
+
 import React from 'react';
+import { Badge as MlBadge } from '@/components/mentorled';
+
+type Variant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'secondary';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'secondary';
+  variant?: Variant;
   className?: string;
+  dot?: boolean;
 }
 
-export const Badge: React.FC<BadgeProps> = ({
-  children,
-  variant = 'default',
-  className = '',
-}) => {
-  const variantStyles = {
-    default: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-    success: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    warning: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    danger: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-    info: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    secondary: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
-  };
+const TONE = {
+  default: 'neutral',
+  secondary: 'neutral',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+  info: 'info',
+} as const;
 
-  return (
-    <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${variantStyles[variant]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-};
+/** Mentorled Badge. Every state carries a word; the dot marks a status. */
+export const Badge: React.FC<BadgeProps> = ({ children, variant = 'default', className = '', dot }) => (
+  <MlBadge tone={TONE[variant]} dot={dot ?? variant !== 'default'} className={className}>
+    {children}
+  </MlBadge>
+);
+
+/** Shows a stored value as words: "not_eligible" → "Not eligible". */
+export const humanize = (value?: string | null) =>
+  value ? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '';
 
 // Helper function to get badge variant based on status
-export const getStatusBadgeVariant = (status: string): 'default' | 'success' | 'warning' | 'danger' | 'info' | 'secondary' => {
-  const statusMap: Record<string, 'default' | 'success' | 'warning' | 'danger' | 'info' | 'secondary'> = {
-    applied: 'info',
-    screening: 'warning',
+export const getStatusBadgeVariant = (status: string): Variant => {
+  const statusMap: Record<string, Variant> = {
+    applied: 'default',
+    screening: 'info',
     microship_pending: 'warning',
     microship_submitted: 'info',
+    microship_completed: 'info',
     microship_evaluated: 'info',
-    not_eligible: 'danger',
+    eligible: 'info',
+    shortlisted: 'info',
+    not_eligible: 'default',
     accepted: 'success',
     rejected: 'danger',
     withdrawn: 'default',
     // Cohort statuses
     planning: 'default',
-    applications_open: 'success',
+    applications_open: 'info',
     microship: 'warning',
     active: 'success',
     completed: 'default',
     // Eligibility
-    eligible: 'success',
     borderline: 'warning',
-    ineligible: 'danger',
+    ineligible: 'default',
     // Outcomes
     progress: 'success',
     retry: 'warning',
     fail: 'danger',
+    do_not_progress: 'default',
+    // Fellow statuses
+    on_track: 'success',
+    monitor: 'warning',
+    watch: 'warning',
+    at_risk: 'danger',
+    critical: 'danger',
+    warning: 'warning',
+    final_warning: 'danger',
+    removed: 'default',
+    graduated: 'success',
+    graduated_distinction: 'success',
+    did_not_graduate: 'default',
     // Challenge statuses
-    draft: 'secondary',
-    closed: 'warning',
+    draft: 'default',
+    closed: 'default',
     archived: 'default',
-    do_not_progress: 'danger',
   };
-
   return statusMap[status] || 'default';
 };

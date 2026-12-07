@@ -1,0 +1,39 @@
+<!-- @dsCard group="Pages" height=2600 width=1280 page -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>MarketingHome — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var S = [['01', 'Assessment', 'Take our qualifying assessment to gauge your skills and potential.'], ['02', 'Interview & Selection', "Based on your assessment, you'll be interviewed and selected for a cohort."], ['03', 'Team Matching', "You'll be assigned to a team that suits your skills and aspirations."],
+  ['04', 'Project Assignment', 'Work on real product tasks supervised by an experienced project manager.'], ['05', 'Portfolio Building', 'Showcase your completed project, demonstrating real-world results.'], ['06', 'Job Placement', 'We connect you with potential employers looking for your skills.']];
+var F = [['Mentorship', "Work on real projects that simulate the experiences you'll face in your career. Build a strong portfolio showcasing your skills and creativity."],
+  ['Networking', 'Join our community of like-minded peers and industry veterans. Build connections that will last throughout your career.'],
+  ['Job Placement', 'Leverage our partnerships with top tech companies for job placement opportunities. We connect you with employers looking for your skills.']];
+var sec = { maxWidth: 1200, margin: '0 auto', padding: '96px 24px' };
+var head = function (eyebrow, title) { return h('div', { style: { marginBottom: 40 } }, eyebrow ? h('div', { className: 'ml-eyebrow' }, eyebrow) : null, h('h2', { className: 'h2', style: { margin: 0 } }, title)); };
+mount(h('div', null,
+  h(M.Nav, { logoSrc: LOGO, logoSrcDark: LOGO_INK, links: [{ label: 'About' }, { label: 'For Companies' }, { label: 'Contact Us' }], actions: [h(M.Button, { key: 1, variant: 'ghost' }, 'Sign in'), h(M.Button, { key: 2 }, 'Register')] }),
+  h(M.Hero, { eyebrow: 'Top Class Experience', title: 'Work experience accelerator for', roles: ['Developers', 'Project Managers', 'Product Managers', 'Product Designers', 'Software Testers'],
+    lead: 'Get work experience by building real-world projects alongside other team members.',
+    actions: [h(M.Button, { key: 1, size: 'lg', iconRight: 'arrow-right' }, 'Register'), h(M.Button, { key: 2, size: 'lg', variant: 'secondary' }, 'How It Works')],
+    media: h(M.ImageSlot, { label: 'Hero illustration', note: 'Mentorlaed-Hero.svg', ratio: '1.1' }) }),
+  h('section', { style: Object.assign({}, sec, { paddingTop: 0 }) }, head(null, 'Why Choose Mentorled'),
+    h('div', { className: 'ml-pv-grid', style: { gridTemplateColumns: 'repeat(3, 1fr)', gap: 24 } }, F.map(function (f) { return h(M.FeatureCard, { key: f[0], title: f[0], media: h(M.ImageSlot, { label: 'Icon', ratio: '1' }), action: h(M.Button, { variant: 'link', iconRight: 'arrow-right' }, 'Read More') }, f[1]); }))),
+  h('div', { style: { background: 'var(--bg-sunken)' } }, h('section', { style: sec }, head('A full-time, 12-week remote program', 'How Mentorled Works'),
+    h('div', { className: 'ml-pv-grid', style: { gridTemplateColumns: 'repeat(3, 1fr)', gap: '40px 24px' } }, S.map(function (s) { return h(M.StepCard, { key: s[0], n: s[0], title: s[1] }, s[2]); })),
+    h('div', { style: { marginTop: 48 } }, h(M.Button, { size: 'lg', iconRight: 'arrow-right' }, 'Join Us and Accelerate Your Career')))),
+  h('section', { style: Object.assign({}, sec, { maxWidth: 900 }) },
+    h('div', { style: { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, marginBottom: 32 } }, h('h2', { className: 'h2', style: { margin: 0 } }, 'Find All The Answers You Need Here'), h(M.Button, { variant: 'secondary' }, 'View All')),
+    h(M.FAQ, { items: [
+      { q: 'What is the MentorLed Work-Experience Accelerator?', a: 'The Mentorled Work-Experience Accelerator is a full-time, 12-week remote program designed to give unemployed or junior tech professionals real-world experience by working on live projects under the guidance of experienced mentors.' },
+      { q: 'Who is eligible to apply?', a: 'Unemployed or junior developers, designers, software testers, project managers, or product managers. Recent graduates from bootcamps, self-learning programs, or universities. Individuals committed to full-time participation for 12 weeks.' },
+      { q: 'Is this a paid program?', a: 'No, this is not a paid program, but it provides real-world experience that will significantly boost your employability. Many past participants have secured jobs based on their work during the program.' }] })),
+  h(M.Footer, { logoSrc: LOGO_INK, tagline: 'Get work experience by building real-world projects alongside other team members.', social: [{ label: 'X' }, { label: 'LinkedIn' }, { label: 'GitHub' }],
+    columns: [{ title: 'Program', links: ['About', 'How It Works', 'FAQ', 'Apply'] }, { title: 'Companies', links: ['For Companies', 'Contact Us'] }, { title: 'Legal', links: ['Privacy', 'Terms'] }], legal: '© 2026 Mentorled', locale: 'Remote-first' })));
+</script>
+</body>
+</html>

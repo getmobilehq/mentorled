@@ -41,11 +41,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     setResolvedTheme(resolved);
 
-    if (resolved === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', resolved === 'dark');
+    root.setAttribute('data-theme', resolved);
   }, [theme]);
 
   // Listen for system preference changes when in 'system' mode
@@ -55,11 +52,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e: MediaQueryListEvent) => {
       setResolvedTheme(e.matches ? 'dark' : 'light');
-      if (e.matches) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
+      document.documentElement.classList.toggle('dark', e.matches);
+      document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
     };
 
     mq.addEventListener('change', handler);

@@ -2,11 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { PageSkeleton } from '@/components/ui/Skeleton';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { emailTemplatesAPI } from '@/lib/api';
 import {
   EmailTemplateListItem,
@@ -15,25 +13,17 @@ import {
   EmailConfigStatus,
 } from '@/types';
 import {
-  Mail,
-  Eye,
-  Edit3,
-  Send,
-  RotateCcw,
-  Server,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  Code,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
-
-const CATEGORY_COLORS: Record<string, 'info' | 'warning' | 'success' | 'default'> = {
-  Screening: 'info',
-  Delivery: 'warning',
-  Challenges: 'success',
-};
+  AnimatedIcon,
+  Badge,
+  Banner,
+  Button,
+  EmptyState,
+  Icon,
+  PageHeader,
+  Section,
+  Tabs,
+  TextField,
+} from '@/components/mentorled';
 
 export default function EmailTemplatesPage() {
   const [activeTab, setActiveTab] = useState<'templates' | 'configuration'>('templates');
@@ -71,6 +61,9 @@ export default function EmailTemplatesPage() {
   const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
   const [revertKey, setRevertKey] = useState('');
   const [reverting, setReverting] = useState(false);
+
+  // Bumped after a successful save so the header shows a one-off check
+  const [savedAt, setSavedAt] = useState(0);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -153,6 +146,7 @@ export default function EmailTemplatesPage() {
         content: editContent,
       });
       setEditOpen(false);
+      setSavedAt(Date.now());
       fetchData();
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
@@ -191,457 +185,394 @@ export default function EmailTemplatesPage() {
   };
 
   const tabs = [
-    { key: 'templates', label: 'Templates' },
-    { key: 'configuration', label: 'Configuration' },
-  ] as const;
+    { id: 'templates', label: 'Templates', count: templates.length },
+    { id: 'configuration', label: 'Configuration' },
+  ];
+
+  const openTestSend = (key: string) => {
+    setTestSendKey(key);
+    setTestSendEmail('');
+    setTestSendResult(null);
+    setTestSendOpen(true);
+  };
+
+  const configRows: Array<[string, React.ReactNode]> = config
+    ? [
+        ['Email sending', config.enabled ? <Badge tone="success" dot>Enabled</Badge> : <Badge tone="danger" dot>Disabled</Badge>],
+        ['SMTP host', <span key="h" className="font-mono text-sm">{config.smtp_host}:{config.smtp_port}</span>],
+        ['From name', config.smtp_from_name],
+        ['From email', config.smtp_from_email ? <span key="e" className="font-mono text-sm">{config.smtp_from_email}</span> : <span key="e" style={{ color: 'var(--fg3)' }}>Not configured</span>],
+        ['Credentials', config.has_credentials ? <Badge tone="success" dot>Configured</Badge> : <Badge tone="warning" dot>Not configured</Badge>],
+      ]
+    : [];
+
+  const testResultTone = (status: string) => (status === 'sent' ? 'success' : status === 'skipped' ? 'warning' : 'danger');
+  const testResultTitle = (status: string) => (status === 'sent' ? 'Test email sent' : status === 'skipped' ? 'Not sent' : 'Send failed');
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Email Templates</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            Manage and customize email templates sent by the platform
-          </p>
-        </div>
+      <PageHeader
+        title="Email Templates"
+        description="Preview, edit and test the emails the platform sends to applicants and fellows."
+        meta={
+          savedAt ? (
+            <>
+              <AnimatedIcon key={savedAt} name="check" size={14} label="Saved" />
+              Template saved
+            </>
+          ) : undefined
+        }
+      />
 
-        {/* Tabs */}
-        <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-8">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-green-500 text-green-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+      <Tabs
+        label="Email template views"
+        tabs={tabs}
+        active={activeTab}
+        onChange={(id) => setActiveTab(id as 'templates' | 'configuration')}
+      />
 
-        {loading ? (
-          <PageSkeleton />
-        ) : (
-          <>
-            {/* Templates Tab */}
-            {activeTab === 'templates' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {loading ? (
+        <PageSkeleton />
+      ) : (
+        <>
+          {/* Templates Tab */}
+          {activeTab === 'templates' && (
+            templates.length === 0 ? (
+              <Section flush>
+                <EmptyState icon="mail" title="No templates found">
+                  The template registry returned nothing. Check that the backend is running, then reload.
+                </EmptyState>
+              </Section>
+            ) : (
+              <div className="ml-grid app-fade" style={{ ['--min' as string]: '340px' }}>
                 {templates.map((tmpl) => (
-                  <Card key={tmpl.key} className="hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <Mail className="h-5 w-5 text-gray-400" />
-                        <h3 className="font-semibold text-gray-900">{tmpl.name}</h3>
+                  <article key={tmpl.key} className="app-card app-card--pad flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span style={{ color: 'var(--fg2)' }}><Icon name="mail" size={20} aria-hidden="true" /></span>
+                        <h3 className="font-semibold" style={{ color: 'var(--fg1)' }}>{tmpl.name}</h3>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={CATEGORY_COLORS[tmpl.category] || 'default'}>
-                          {tmpl.category}
-                        </Badge>
-                        {tmpl.has_override && (
-                          <Badge variant="warning">Customized</Badge>
-                        )}
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Badge tone="neutral">{tmpl.category}</Badge>
+                        {tmpl.has_override && <Badge tone="info" dot>Customized</Badge>}
                       </div>
                     </div>
-                    <p className="text-sm text-gray-600 mb-3">{tmpl.description}</p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-gray-400">
+                    <p className="text-sm flex-1" style={{ color: 'var(--fg2)' }}>{tmpl.description}</p>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs ml-num" style={{ color: 'var(--fg3)' }}>
                         {tmpl.variable_count} variable{tmpl.variable_count !== 1 ? 's' : ''}
                       </span>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handlePreview(tmpl)}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" iconLeft="eye" onClick={() => handlePreview(tmpl)}>
                           Preview
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleEdit(tmpl.key)}
-                        >
-                          <Edit3 className="h-4 w-4 mr-1" />
+                        <Button size="sm" variant="ghost" iconLeft="pen" onClick={() => handleEdit(tmpl.key)}>
                           Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setTestSendKey(tmpl.key);
-                            setTestSendEmail('');
-                            setTestSendResult(null);
-                            setTestSendOpen(true);
-                          }}
-                        >
-                          <Send className="h-4 w-4 mr-1" />
+                        <Button size="sm" variant="ghost" iconLeft="mail" onClick={() => openTestSend(tmpl.key)}>
                           Test
                         </Button>
                       </div>
                     </div>
-                  </Card>
+                  </article>
                 ))}
               </div>
-            )}
-
-            {/* Configuration Tab */}
-            {activeTab === 'configuration' && config && (
-              <div className="max-w-2xl space-y-6">
-                <Card>
-                  <div className="flex items-center gap-3 mb-6">
-                    <Server className="h-6 w-6 text-gray-400" />
-                    <h2 className="text-lg font-semibold text-gray-900">SMTP Configuration</h2>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                      <span className="text-sm font-medium text-gray-700">Email Sending</span>
-                      {config.enabled ? (
-                        <Badge variant="success">
-                          <CheckCircle className="h-3 w-3 mr-1" />
-                          Enabled
-                        </Badge>
-                      ) : (
-                        <Badge variant="danger">
-                          <XCircle className="h-3 w-3 mr-1" />
-                          Disabled
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                      <span className="text-sm font-medium text-gray-700">SMTP Host</span>
-                      <span className="text-sm text-gray-600 font-mono">{config.smtp_host}:{config.smtp_port}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                      <span className="text-sm font-medium text-gray-700">From Name</span>
-                      <span className="text-sm text-gray-600">{config.smtp_from_name}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                      <span className="text-sm font-medium text-gray-700">From Email</span>
-                      <span className="text-sm text-gray-600 font-mono">
-                        {config.smtp_from_email || '(not configured)'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between py-3">
-                      <span className="text-sm font-medium text-gray-700">Credentials</span>
-                      {config.has_credentials ? (
-                        <Badge variant="success">Configured</Badge>
-                      ) : (
-                        <Badge variant="warning">Not Configured</Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-6 p-3 bg-blue-50 rounded-lg">
-                    <div className="flex items-start gap-2">
-                      <AlertTriangle className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
-                      <p className="text-xs text-blue-700">
-                        Email configuration is managed via environment variables. Set <code className="bg-blue-100 px-1 rounded">ENABLE_EMAIL=true</code>,{' '}
-                        <code className="bg-blue-100 px-1 rounded">SMTP_USER</code>, and{' '}
-                        <code className="bg-blue-100 px-1 rounded">SMTP_PASSWORD</code> to enable sending.
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Preview Modal */}
-        <Modal
-          open={previewOpen}
-          onOpenChange={setPreviewOpen}
-          title={previewTemplate ? `Preview: ${previewTemplate.name}` : 'Preview'}
-          size="xl"
-        >
-          {previewLoading ? (
-            <div className="text-center py-12 text-gray-500">Loading preview...</div>
-          ) : (
-            <div className="space-y-4">
-              <div className="text-sm">
-                <span className="font-medium text-gray-700">Subject: </span>
-                <span className="text-gray-600">{previewSubject}</span>
-              </div>
-
-              <div className="border rounded-lg overflow-hidden bg-gray-50">
-                <iframe
-                  srcDoc={previewHtml}
-                  className="w-full bg-white"
-                  style={{ height: '450px' }}
-                  sandbox="allow-same-origin"
-                  title="Email Preview"
-                />
-              </div>
-
-              {previewVariables.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Template Variables (sample data shown)</h4>
-                  <div className="max-h-48 overflow-y-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b">
-                          <th className="text-left py-1.5 px-2 text-gray-500 font-medium">Variable</th>
-                          <th className="text-left py-1.5 px-2 text-gray-500 font-medium">Type</th>
-                          <th className="text-left py-1.5 px-2 text-gray-500 font-medium">Sample</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {previewVariables.map((v) => (
-                          <tr key={v.name} className="border-b border-gray-50">
-                            <td className="py-1.5 px-2 font-mono text-blue-600">{'{{ ' + v.name + ' }}'}</td>
-                            <td className="py-1.5 px-2 text-gray-500">{v.type}</td>
-                            <td className="py-1.5 px-2 text-gray-600 max-w-xs truncate">
-                              {typeof v.sample === 'object' ? JSON.stringify(v.sample) : String(v.sample)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setPreviewOpen(false);
-                    if (previewTemplate) handleEdit(previewTemplate.key);
-                  }}
-                >
-                  <Edit3 className="h-4 w-4 mr-1" />
-                  Edit Template
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    if (previewTemplate) {
-                      setTestSendKey(previewTemplate.key);
-                      setTestSendEmail('');
-                      setTestSendResult(null);
-                      setTestSendOpen(true);
-                    }
-                  }}
-                >
-                  <Send className="h-4 w-4 mr-1" />
-                  Send Test
-                </Button>
-              </div>
-            </div>
+            )
           )}
-        </Modal>
 
-        {/* Edit Modal */}
-        <Modal
-          open={editOpen}
-          onOpenChange={setEditOpen}
-          title={editTemplate ? `Edit: ${editTemplate.name}` : 'Edit Template'}
-          size="xl"
-        >
-          {editTemplate && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                {editTemplate.has_override ? (
-                  <Badge variant="warning">Customized</Badge>
-                ) : (
-                  <Badge variant="default">Default</Badge>
-                )}
-                <span className="text-xs text-gray-400">{editTemplate.category}</span>
+          {/* Configuration Tab */}
+          {activeTab === 'configuration' && (
+            config ? (
+              <div className="ml-stack app-fade" style={{ maxWidth: 672 }}>
+                <Section title="SMTP Configuration" description="How the platform connects to its mail server">
+                  <dl>
+                    {configRows.map(([label, value], i) => (
+                      <div key={label} className={`flex items-center justify-between gap-4 py-3 ${i > 0 ? 'border-t border-line' : ''}`}>
+                        <dt className="text-sm font-medium" style={{ color: 'var(--fg1)' }}>{label}</dt>
+                        <dd className="text-sm text-right" style={{ color: 'var(--fg2)' }}>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Section>
+                <Banner tone="info" title="Set in environment variables">
+                  Email configuration is managed via environment variables. Set <code className="font-mono">ENABLE_EMAIL=true</code>,{' '}
+                  <code className="font-mono">SMTP_USER</code> and <code className="font-mono">SMTP_PASSWORD</code> to enable sending.
+                </Banner>
               </div>
-
-              {editError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                  {editError}
-                </div>
-              )}
-
-              {/* Subject */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subject Line</label>
-                <input
-                  type="text"
-                  value={editSubject}
-                  onChange={(e) => setEditSubject(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                />
-              </div>
-
-              {/* HTML Content */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-sm font-medium text-gray-700 flex items-center gap-1">
-                    <Code className="h-4 w-4" />
-                    Template HTML (Jinja2)
-                  </label>
-                  <button
-                    onClick={() => setShowVariableRef(!showVariableRef)}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"
-                  >
-                    {showVariableRef ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                    Variable Reference
-                  </button>
-                </div>
-
-                {showVariableRef && (
-                  <div className="mb-2 p-2 bg-gray-50 rounded-lg border border-gray-200 max-h-32 overflow-y-auto">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                      {editTemplate.variables.map((v) => (
-                        <div key={v.name} className="flex items-center gap-2 text-xs">
-                          <code className="text-blue-600 bg-blue-50 px-1 rounded">{'{{ ' + v.name + ' }}'}</code>
-                          <span className="text-gray-500 truncate">{v.description}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <textarea
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  rows={16}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none resize-y"
-                  spellCheck={false}
-                />
-              </div>
-
-              {/* Edit Preview */}
-              {showEditPreview && editPreviewHtml && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-1">Preview (saved version)</h4>
-                  <div className="border rounded-lg overflow-hidden bg-gray-50">
-                    <iframe
-                      srcDoc={editPreviewHtml}
-                      className="w-full bg-white"
-                      style={{ height: '300px' }}
-                      sandbox="allow-same-origin"
-                      title="Edit Preview"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex items-center justify-between pt-2">
-                <div>
-                  {editTemplate.has_override && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        setRevertKey(editTemplate.key);
-                        setRevertConfirmOpen(true);
-                      }}
-                    >
-                      <RotateCcw className="h-4 w-4 mr-1" />
-                      Revert to Default
-                    </Button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="ghost" onClick={handleEditPreview}>
-                    <Eye className="h-4 w-4 mr-1" />
-                    Preview
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setEditOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button size="sm" onClick={handleSave} disabled={editSaving}>
-                    {editSaving ? 'Saving...' : 'Save Changes'}
-                  </Button>
-                </div>
-              </div>
-            </div>
+            ) : (
+              <Section flush>
+                <EmptyState icon="settings" title="Configuration unavailable">
+                  The mail configuration could not be loaded. Check that the backend is running, then reload.
+                </EmptyState>
+              </Section>
+            )
           )}
-        </Modal>
+        </>
+      )}
 
-        {/* Test Send Modal */}
-        <Modal
-          open={testSendOpen}
-          onOpenChange={setTestSendOpen}
-          title="Send Test Email"
-          size="sm"
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">
-              Send a test email using sample data to verify the template renders correctly.
+      {/* Preview Modal */}
+      <Modal
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title={previewTemplate ? `Preview: ${previewTemplate.name}` : 'Preview'}
+        size="xl"
+        footer={
+          previewLoading ? undefined : (
+            <>
+              <Button variant="ghost" onClick={() => setPreviewOpen(false)}>
+                Close
+              </Button>
+              <Button
+                variant="secondary"
+                iconLeft="pen"
+                onClick={() => {
+                  setPreviewOpen(false);
+                  if (previewTemplate) handleEdit(previewTemplate.key);
+                }}
+              >
+                Edit Template
+              </Button>
+              <Button
+                iconLeft="mail"
+                onClick={() => {
+                  if (previewTemplate) openTestSend(previewTemplate.key);
+                }}
+              >
+                Send Test
+              </Button>
+            </>
+          )
+        }
+      >
+        {previewLoading ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-sm" style={{ color: 'var(--fg2)' }}>
+            <AnimatedIcon name="loader" size={18} label="Loading preview" />
+            Loading preview
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <p className="text-sm">
+              <span className="font-medium" style={{ color: 'var(--fg1)' }}>Subject: </span>
+              <span style={{ color: 'var(--fg2)' }}>{previewSubject}</span>
             </p>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Recipient Email</label>
-              <input
-                type="email"
-                value={testSendEmail}
-                onChange={(e) => setTestSendEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
+            <div className="app-card overflow-hidden">
+              <iframe
+                srcDoc={previewHtml}
+                className="w-full bg-white block"
+                style={{ height: '450px' }}
+                sandbox="allow-same-origin"
+                title="Email Preview"
               />
             </div>
 
-            {testSendResult && (
-              <div
-                className={`p-3 rounded-lg text-sm ${
-                  testSendResult.status === 'sent'
-                    ? 'bg-green-50 text-green-700 border border-green-200'
-                    : testSendResult.status === 'skipped'
-                    ? 'bg-yellow-50 text-yellow-700 border border-yellow-200'
-                    : 'bg-red-50 text-red-700 border border-red-200'
-                }`}
-              >
-                {testSendResult.message}
+            {previewVariables.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium mb-2" style={{ color: 'var(--fg1)' }}>Template variables (sample data shown)</h4>
+                <div className="max-h-48 overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Variable</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Sample</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {previewVariables.map((v) => (
+                        <TableRow key={v.name}>
+                          <TableCell><code className="font-mono text-xs">{'{{ ' + v.name + ' }}'}</code></TableCell>
+                          <TableCell><span className="text-xs">{v.type}</span></TableCell>
+                          <TableCell>
+                            <span className="text-xs block max-w-xs truncate">
+                              {typeof v.sample === 'object' ? JSON.stringify(v.sample) : String(v.sample)}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
 
-            <div className="flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setTestSendOpen(false)}>
+      {/* Edit Modal */}
+      <Modal
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={editTemplate ? `Edit: ${editTemplate.name}` : 'Edit Template'}
+        size="xl"
+        footer={
+          editTemplate ? (
+            <>
+              {editTemplate.has_override && (
+                <span style={{ marginRight: 'auto' }}>
+                  <Button
+                    variant="secondary"
+                    iconLeft="repeat"
+                    onClick={() => {
+                      setRevertKey(editTemplate.key);
+                      setRevertConfirmOpen(true);
+                    }}
+                  >
+                    Revert to Default
+                  </Button>
+                </span>
+              )}
+              <Button variant="ghost" onClick={() => setEditOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                size="sm"
-                onClick={handleTestSend}
-                disabled={testSending || !testSendEmail}
-              >
-                <Send className="h-4 w-4 mr-1" />
-                {testSending ? 'Sending...' : 'Send Test'}
+              <Button variant="secondary" iconLeft="eye" onClick={handleEditPreview}>
+                Preview
               </Button>
+              <Button onClick={handleSave} disabled={editSaving} loading={editSaving}>
+                Save Changes
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {editTemplate && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              {editTemplate.has_override ? (
+                <Badge tone="info" dot>Customized</Badge>
+              ) : (
+                <Badge tone="neutral">Default</Badge>
+              )}
+              <span className="text-xs" style={{ color: 'var(--fg3)' }}>{editTemplate.category}</span>
             </div>
-          </div>
-        </Modal>
 
-        {/* Revert Confirm Modal */}
-        <Modal
-          open={revertConfirmOpen}
-          onOpenChange={setRevertConfirmOpen}
-          title="Revert to Default?"
-          size="sm"
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">
-              This will remove all customizations and restore the original template. This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setRevertConfirmOpen(false)}>
-                Cancel
-              </Button>
-              <Button size="sm" variant="danger" onClick={handleRevert} disabled={reverting}>
-                {reverting ? 'Reverting...' : 'Revert to Default'}
-              </Button>
+            {editError && (
+              <Banner tone="danger" title="Not saved">
+                {editError}
+              </Banner>
+            )}
+
+            <TextField
+              label="Subject line"
+              value={editSubject}
+              onChange={(e) => setEditSubject(e.target.value)}
+            />
+
+            <div className="ml-field">
+              <div className="flex items-center justify-between">
+                <label className="ml-field__label flex items-center gap-1" htmlFor="template-html">
+                  <Icon name="code" size={16} aria-hidden="true" />
+                  Template HTML (Jinja2)
+                </label>
+                <Button
+                  size="sm"
+                  variant="link"
+                  iconRight={showVariableRef ? 'chevron-up' : 'chevron-down'}
+                  aria-expanded={showVariableRef}
+                  onClick={() => setShowVariableRef(!showVariableRef)}
+                >
+                  Variable Reference
+                </Button>
+              </div>
+
+              {showVariableRef && (
+                <div className="p-3 rounded-lg border border-line bg-sunken max-h-32 overflow-y-auto">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                    {editTemplate.variables.map((v) => (
+                      <div key={v.name} className="flex items-center gap-2 text-xs min-w-0">
+                        <code className="font-mono" style={{ color: 'var(--fg1)' }}>{'{{ ' + v.name + ' }}'}</code>
+                        <span className="truncate" style={{ color: 'var(--fg3)' }}>{v.description}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <textarea
+                id="template-html"
+                className="ml-input font-mono"
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                rows={16}
+                style={{ resize: 'vertical' }}
+                spellCheck={false}
+              />
             </div>
+
+            {showEditPreview && editPreviewHtml && (
+              <div className="app-fade">
+                <h4 className="text-sm font-medium mb-1" style={{ color: 'var(--fg1)' }}>Preview (saved version)</h4>
+                <div className="app-card overflow-hidden">
+                  <iframe
+                    srcDoc={editPreviewHtml}
+                    className="w-full bg-white block"
+                    style={{ height: '300px' }}
+                    sandbox="allow-same-origin"
+                    title="Edit Preview"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        </Modal>
-      </div>
+        )}
+      </Modal>
+
+      {/* Test Send Modal */}
+      <Modal
+        open={testSendOpen}
+        onOpenChange={setTestSendOpen}
+        title="Send Test Email"
+        description="Send this template with sample data to check it renders correctly."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setTestSendOpen(false)}>
+              Cancel
+            </Button>
+            <Button iconLeft="mail" onClick={handleTestSend} disabled={testSending || !testSendEmail} loading={testSending}>
+              Send Test
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <TextField
+            label="Recipient email"
+            type="email"
+            value={testSendEmail}
+            onChange={(e) => setTestSendEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+
+          {testSendResult && (
+            <Banner tone={testResultTone(testSendResult.status)} title={testResultTitle(testSendResult.status)}>
+              {testSendResult.message}
+            </Banner>
+          )}
+        </div>
+      </Modal>
+
+      {/* Revert Confirm Modal */}
+      <Modal
+        open={revertConfirmOpen}
+        onOpenChange={setRevertConfirmOpen}
+        title="Revert to Default?"
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRevertConfirmOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" iconLeft="repeat" onClick={handleRevert} disabled={reverting} loading={reverting}>
+              Revert to Default
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm" style={{ color: 'var(--fg2)' }}>
+          This removes every customization and restores the original template. It cannot be undone.
+        </p>
+      </Modal>
     </AppLayout>
   );
 }

@@ -1,0 +1,136 @@
+<!-- @dsCard group="Progress" height=190 width=900 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WeekTrack — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var LOGO_DARK = '../../assets/Logos/Logo_white.svg';
+var NAV = [
+  { items: [{ id: 'dashboard', label: 'Dashboard', icon: 'grid' }] },
+  { title: 'Admissions', items: [{ id: 'cohorts', label: 'Cohorts', icon: 'calendar' }, { id: 'applicants', label: 'Applicants', icon: 'users', count: 550 }, { id: 'screening', label: 'Screening', icon: 'clipboard', count: 32 }, { id: 'challenges', label: 'Challenges', icon: 'flag' }, { id: 'microship', label: 'Microship', icon: 'target' }] },
+  { title: 'Programme', items: [{ id: 'fellows', label: 'Fellows', icon: 'trending' }, { id: 'teams', label: 'Teams', icon: 'user' }, { id: 'sprint', label: 'Sprint Board', icon: 'repeat' }, { id: 'checkins', label: 'Check-ins', icon: 'activity' }, { id: 'risk', label: 'Risk', icon: 'alert' }, { id: 'delivery', label: 'Delivery', icon: 'shield' }, { id: 'placement', label: 'Placement', icon: 'briefcase' }] },
+  { title: 'Insights', items: [{ id: 'analytics', label: 'Analytics', icon: 'chart' }, { id: 'reports', label: 'Reports', icon: 'file' }, { id: 'audit', label: 'Audit Log', icon: 'list' }] },
+  { title: 'Admin', items: [{ id: 'bulk', label: 'Bulk Operations', icon: 'layers' }, { id: 'notifications', label: 'Notifications', icon: 'bell' }, { id: 'email', label: 'Email Templates', icon: 'mail' }, { id: 'settings', label: 'Settings', icon: 'settings' }] }];
+var USER = { name: 'Kemi Balogun', role: 'Admin' };
+var TRACKS = [{ label: 'Product Management', value: 176 }, { label: 'Product Design', value: 105 }, { label: 'Frontend', value: 88 }, { label: 'QA / Testing', value: 77 }, { label: 'Backend', value: 62 }, { label: 'Project Management', value: 42 }];
+var OUTCOMES = [{ label: 'Accepted', value: 59, tone: 'success' }, { label: 'Shortlisted', value: 215, tone: 'info' }, { label: 'In review', value: 59, tone: 'warning' }, { label: 'Not selected', value: 217, tone: 'neutral' }];
+var SOURCES = [{ label: 'WEA 2025 · Batch 1', value: 238 }, { label: 'WEA 2025 · Batch 2', value: 190 }, { label: 'Mentorled 2.0 master list', value: 59 }, { label: 'Univelcity alumni form', value: 32 }, { label: 'WEA 2025 · Batch 3', value: 31 }];
+var PEOPLE = [
+  ['Ifeoma Nwachukwu', 'Backend', 'pending', '2025-08-11', ['https://drive.google.com/drive/folders/1AbC', 'https://docs.google.com/document/d/1cv/edit'], ['private', 'ok']],
+  ['Uche Kalu', 'Product Design', 'pending', '2025-07-31', ['https://www.figma.com/file/abc/Portfolio', 'https://docs.google.com/document/d/1xyz/edit'], ['ok', 'ok']],
+  ['Dolapo Adewuyi', 'Frontend', 'screening', '2025-07-29', ['https://github.com/example/shop-ui'], ['ok']],
+  ['Kingsley Olawoye', 'Product Design', 'eligible', '2025-07-14', ['https://www.figma.com/file/def/Case-study'], ['ok']],
+  ['Grace Oladiran', 'Backend', 'not_eligible', '2025-07-14', ['https://drive.google.com/file/d/9zz/view'], ['private']],
+  ['Olayinka Adenaya', 'Frontend', 'accepted', '2025-07-04', ['https://github.com/example/dashboard', 'https://docs.google.com/spreadsheets/d/1qq/edit'], ['ok', 'ok']],
+  ['Tobi Alabi', 'Product Management', 'pending', '2025-06-27', ['https://docs.google.com/document/d/2abc/edit'], ['ok']],
+  ['Ayo Ashogbon', 'Product Design', 'screening', '2025-06-27', ['https://www.figma.com/file/ghi/App'], ['broken']],
+  ['Zainab Bello', 'QA / Testing', 'eligible', '2025-06-25', ['https://docs.google.com/spreadsheets/d/3cc/edit'], ['ok']],
+  ['Emeka Obi', 'Project Management', 'pending', '2025-06-24', ['https://docs.google.com/document/d/4dd/edit'], ['ok']],
+  ['Halima Yusuf', 'Frontend', 'eligible', '2025-06-22', ['https://github.com/example/portfolio'], ['ok']],
+  ['Seun Adeleke', 'Backend', 'accepted', '2025-06-20', ['https://github.com/example/payments'], ['ok']]
+].map(function (p, i) { return { id: 'APP-' + (1042 - i), name: p[0], email: p[0].toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com', role: p[1], status: p[2], applied: p[3], links: p[4], access: p[5] }; });
+var day = function (iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+var EVAL = { score: 42.25, threshold: 60, outcome: 'not_eligible', confidence: 85, recommendation: 'Not eligible',
+  criteria: [{ label: 'Completeness', value: 45 }, { label: 'Portfolio quality', value: 35 }, { label: 'Role fit', value: 50 }, { label: 'Commitment signals', value: 40 }],
+  reasoning: 'The application does not yet show backend development capability. The portfolio link is a Google Drive folder that reviewers cannot open, there is no GitHub repository to check code quality, and no project description was provided. Time commitment was confirmed.' };
+function useTheme() {
+  var s = React.useState(document.documentElement.getAttribute('data-theme') || 'light');
+  return [s[0], function () { var n = s[0] === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); s[1](n); }];
+}
+function Shell(props) {
+  var t = useTheme();
+  return h(M.AppShell, Object.assign({ logoSrc: LOGO, logoSrcDark: LOGO_DARK, nav: NAV, user: USER, theme: t[0], onToggleTheme: t[1], notifications: 3, product: 'Ops Platform v1.0', search: h(M.SearchField, { placeholder: 'Search applicants, cohorts, fellows' }) }, props));
+}
+function applicantColumns(onReview) {
+  return [
+    { key: 'name', label: 'Applicant', sortable: true, render: function (r) { return h('span', { className: 'ml-cell' }, h('b', null, r.name), h('small', null, r.email)); } },
+    { key: 'role', label: 'Track', sortable: true },
+    { key: 'status', label: 'Status', sortable: true, render: function (r) { return h(M.StatusBadge, { status: r.status }); } },
+    { key: 'applied', label: 'Applied', sortable: true, render: function (r) { return h('span', { className: 'ml-num' }, day(r.applied)); } },
+    { key: 'links', label: 'Submissions', export: function (r) { return r.links.join(' '); }, render: function (r) { return h('span', { className: 'ml-cell-row' }, r.links.map(function (u, i) { return h(M.SubmissionLink, { key: u, url: u, access: r.access[i], compact: true }); })); } },
+    { label: '', actions: true, align: 'right', export: false, render: function (r) { return h(M.Button, { size: 'sm', variant: 'secondary', onClick: function (e) { e.stopPropagation(); onReview && onReview(r); } }, r.status === 'pending' ? 'Evaluate' : 'Review'); } }];
+}
+function EvalDialog(props) {
+  var r = props.row;
+  return h(M.Dialog, { title: r.name, description: r.role + ' · ' + r.id + ' · applied ' + day(r.applied), size: 'lg', contained: props.contained, onClose: props.onClose,
+    footer: [h(M.Button, { key: 1, variant: 'ghost', onClick: props.onClose }, 'Decide Later'), h(M.Button, { key: 2, variant: 'secondary', onClick: props.onClose }, 'Mark Eligible'), h(M.Button, { key: 3, onClick: props.onClose }, 'Confirm Not Eligible')] },
+    h(M.EvaluationResult, EVAL, h('div', { className: 'ml-eval__block' }, h('h4', null, 'Submissions'), h('div', { className: 'ml-sublinks' }, r.links.map(function (u, i) { return h(M.SubmissionLink, { key: u, url: u, access: r.access[i] }); })))));
+}
+var TODAY = '2027-02-17';
+var LNAV = [
+  { items: [{ id: 'overview', label: 'Overview', icon: 'grid' }, { id: 'calendar', label: 'Calendar', icon: 'calendar' }, { id: 'sprint', label: 'Sprint Board', icon: 'repeat' }, { id: 'submissions', label: 'Submissions', icon: 'link', count: 2 }, { id: 'reports', label: 'Reports', icon: 'file' }] },
+  { title: 'People', items: [{ id: 'mentors', label: 'Mentors', icon: 'user' }, { id: 'team', label: 'Team', icon: 'users' }] },
+  { title: 'You', items: [{ id: 'portfolio', label: 'Portfolio', icon: 'briefcase' }, { id: 'settings', label: 'Settings', icon: 'settings' }] }];
+var LUSER = { name: 'Chinonso Adeyemi', role: 'Frontend · Team Kestrel' };
+function LShell(props) { var t = useTheme(); return h(M.AppShell, Object.assign({ logoSrc: LOGO, logoSrcDark: LOGO_DARK, nav: LNAV, user: LUSER, theme: t[0], onToggleTheme: t[1], notifications: 2, product: 'Cohort January 2027' }, props)); }
+var WEEKS = [{ value: 100 }, { value: 100 }, { value: 92 }, { value: 85, flag: 'one submission late' }, { value: 100 }, { value: 64 }, {}, {}, {}, {}, {}, {}];
+var WLABELS = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
+var EVENTS = (function () { var out = [], d;
+  for (d = 1; d <= 28; d++) { var dow = (new Date(Date.UTC(2027, 1, d)).getUTCDay() + 6) % 7, date = '2027-02-' + (d < 10 ? '0' + d : d);
+    if (dow > 4) continue;
+    out.push({ date: date, time: '09:00', title: 'Standup', tone: 'neutral', meta: 'Team Kestrel · 15 min' });
+    if (dow === 1) out.push({ date: date, time: '15:00', title: 'Mentor session', tone: 'info', meta: 'Adaeze Okonkwo · 45 min' });
+    if (dow === 2) out.push({ date: date, time: '17:00', title: 'Weekly check-in', tone: 'neutral', meta: 'Five questions · 5 min' });
+    if (dow === 3) out.push({ date: date, time: '11:00', title: 'Design review', tone: 'info', meta: 'Rita Mensah · 30 min' });
+    if (dow === 4) out.push({ date: date, time: '12:00', title: 'Submission due', tone: 'warning', meta: 'Repository and demo recording' });
+    if (dow === 4 && (d === 12 || d === 26)) out.push({ date: date, time: '16:00', title: 'Sprint demo', tone: 'success', meta: 'All teams · 60 min' });
+  } return out; })();
+var LEGEND = [{ label: 'Routine', tone: 'neutral' }, { label: 'Session', tone: 'info' }, { label: 'Deadline', tone: 'warning' }, { label: 'Demo', tone: 'success' }];
+var dayName = function (isoDate) { return new Date(isoDate + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); };
+var agendaFor = function (date) { return EVENTS.filter(function (e) { return e.date === date; }).map(function (e) { return { time: e.time, title: e.title, meta: e.meta, tone: e.tone, done: date < TODAY || (date === TODAY && e.time < '12:00') }; }); };
+var REPORTS = [
+  { id: 5, week: 5, range: '8–14 Feb', status: 'reviewed', summary: 'Review step shipped; validation rules merged', tasks: '9 of 9', attendance: '100%', score: 78, delta: '+6' },
+  { id: 4, week: 4, range: '1–7 Feb', status: 'reviewed', summary: 'Address step built; submission one day late', tasks: '6 of 7', attendance: '80%', score: 72, delta: '-4' },
+  { id: 3, week: 3, range: '25–31 Jan', status: 'reviewed', summary: 'Cart drawer redesign shipped', tasks: '11 of 12', attendance: '100%', score: 76, delta: '+5' },
+  { id: 2, week: 2, range: '18–24 Jan', status: 'reviewed', summary: 'Discovery synthesis and first tickets', tasks: '8 of 8', attendance: '100%', score: 71, delta: '+3' },
+  { id: 1, week: 1, range: '11–17 Jan', status: 'reviewed', summary: 'Onboarding, team charter, environment set up', tasks: '5 of 5', attendance: '100%', score: 68, delta: '0' }];
+var MENTOR_NOTE = 'The review step is clean and the validation is thorough. Next week, write the tests before the component; you found two bugs in demo that a test would have caught.';
+function ReportCard(r) { return h(M.WeekReport, { key: r.id, week: r.week, range: r.range, status: r.status, summary: r.summary,
+  stats: [{ label: 'Tasks closed', value: r.tasks }, { label: 'Attendance', value: r.attendance }, { label: 'Review score', value: r.score, delta: r.delta }],
+  note: r.week === 5 ? MENTOR_NOTE : null, author: r.week === 5 ? 'Adaeze Okonkwo, mentor' : null, action: h(M.Button, { size: 'sm', variant: 'secondary', iconLeft: 'download' }, 'Download Report') }); }
+function Trend(props) { return h(M.LineChart, Object.assign({ labels: WLABELS, max: 100, format: function (n) { return n + '%'; }, label: 'Week on week progress', series: [{ name: 'Tasks closed', values: [100, 100, 92, 85, 100, 64] }, { name: 'Attendance', values: [100, 100, 100, 80, 100, 100] }] }, props)); }
+function LearnerOverview() {
+  return h('div', { className: 'ml-stack' },
+    h(M.PageHeader, { title: 'Week 6 of 12', description: 'Build phase. This week: booking flow, checkout polish.', meta: 'Cohort January 2027 · Team Kestrel · Wednesday 17 February', actions: h(M.Button, { iconLeft: 'activity' }, 'Submit Check-in') }),
+    h(M.Section, { title: 'Your twelve weeks', description: 'Share of each week\u2019s tasks closed. Week 4 was flagged for a late submission.' }, h(M.WeekTrack, { weeks: WEEKS, current: 6 })),
+    h('div', { className: 'ml-grid', style: { '--min': '200px' } },
+      h(M.Metric, { label: 'Tasks closed', value: '7 of 11', delta: h(M.Delta, { value: '+2', label: 'on this day last week' }) }),
+      h(M.Metric, { label: 'Attendance', value: 100, unit: '%', delta: h(M.Delta, { value: '0', label: 'same as last week' }) }),
+      h(M.Metric, { label: 'Check-ins', value: '2 of 3', note: 'Next: today, 17:00' }),
+      h(M.Metric, { label: 'Review score', value: 78, unit: ' / 100', delta: h(M.Delta, { value: '+6', label: 'against week 4' }) })),
+    h('div', { className: 'ml-grid', style: { '--min': '340px' } },
+      h(M.Section, { title: 'Today', description: dayName(TODAY), action: h(M.Button, { variant: 'link', size: 'sm' }, 'Open Calendar') }, h(M.Agenda, { items: agendaFor(TODAY) })),
+      h(M.Section, { title: 'Week on week', description: 'Tasks closed and attendance, weeks 1 to 6' }, h(Trend, { height: 170 }))),
+    h('div', { className: 'ml-grid', style: { '--min': '340px' } },
+      h(M.Section, { title: 'Due this week', description: 'Friday 19 February, 12:00' }, h('div', { className: 'ml-pv-stack', style: { gap: 8 } },
+        h(M.SubmissionLink, { url: 'https://github.com/example/booking-flow', title: 'Sprint 3 repository' }),
+        h(M.SubmissionLink, { url: 'https://drive.google.com/file/d/1demo/view', title: 'Demo recording', access: 'private' }),
+        h(M.Button, { variant: 'secondary', size: 'sm', iconLeft: 'plus' }, 'Add Submission'))),
+      ReportCard(REPORTS[0])));
+}
+function LearnerCalendar(props) { var s = React.useState(TODAY);
+  return h('div', { className: 'ml-stack' },
+    h(M.PageHeader, { title: 'Calendar', description: 'Every standup, session and deadline in your cohort.', meta: 'Times shown in WAT' }),
+    h('div', { className: 'ml-grid', style: { '--min': props.narrow ? '280px' : '340px', gridTemplateColumns: props.narrow ? undefined : 'minmax(0, 2fr) minmax(280px, 1fr)' } },
+      h(M.Calendar, { month: '2027-02', today: TODAY, selected: s[0], onSelect: s[1], events: EVENTS, legend: LEGEND }),
+      h(M.Section, { title: dayName(s[0]), description: s[0] === TODAY ? 'Today' : null }, h(M.Agenda, { items: agendaFor(s[0]), empty: 'Nothing scheduled. Weekends are yours.' }))));
+}
+function LearnerReports() {
+  return h('div', { className: 'ml-stack' },
+    h(M.PageHeader, { title: 'Reports', description: 'One report a week: what you closed, how you showed up, and what your mentor said.', actions: h(M.Button, { variant: 'secondary', iconLeft: 'download' }, 'Download All') }),
+    h('div', { className: 'ml-grid', style: { '--min': '340px' } }, ReportCard(REPORTS[0]), h(M.Section, { title: 'Week on week', description: 'Tasks closed and attendance, weeks 1 to 6' }, h(Trend, { height: 190 }))),
+    h(M.DataTable, { title: 'All reports', search: false, exportName: 'weekly-reports', rows: REPORTS, columns: [
+      { key: 'week', label: 'Week', sortable: true, render: function (r) { return h('span', { className: 'ml-cell' }, h('b', null, 'Week ' + r.week), h('small', null, r.range)); }, export: function (r) { return 'Week ' + r.week + ' (' + r.range + ')'; } },
+      { key: 'summary', label: 'Summary' }, { key: 'tasks', label: 'Tasks closed', align: 'right' }, { key: 'attendance', label: 'Attendance', align: 'right' },
+      { key: 'score', label: 'Review score', align: 'right', sortable: true, render: function (r) { return h('span', { className: 'ml-cell-row' }, h('b', { className: 'ml-num' }, r.score), h(M.Delta, { value: r.delta })); } },
+      { key: 'status', label: 'Status', render: function (r) { return h(M.StatusBadge, { status: r.status }); } },
+      { label: '', actions: true, align: 'right', export: false, render: function () { return h(M.Button, { size: 'sm', variant: 'secondary' }, 'Open'); } }] }));
+}
+function Demo() { var s = React.useState(6); return h('div', { className: 'ml-pv' }, h(M.WeekTrack, { weeks: WEEKS, current: 6, selected: s[0], onSelect: s[1] })); } mount(h(Demo));
+</script>
+</body>
+</html>

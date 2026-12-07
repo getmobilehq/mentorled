@@ -1,55 +1,40 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Badge, getStatusBadgeVariant } from '@/components/ui/Badge';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
+import React, { Suspense, useEffect, useState, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { FilterDropdown } from '@/components/ui/FilterDropdown';
-import { Pagination } from '@/components/ui/Pagination';
-import { TableSkeleton } from '@/components/ui/Skeleton';
-
-import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ConfirmDelete, apiErrorMessage } from '@/components/ui/ConfirmDelete';
 import { useToast } from '@/components/ui/Toast';
 import { applicantsAPI, cohortsAPI } from '@/lib/api';
+import { TRACK_LABEL, day, sourceLabel, trackLabel, words } from '@/lib/labels';
+import { ApplicantStatus } from '@/components/applicants/ApplicantStatus';
 import {
-  ExternalLink,
-  Mail,
-  Eye,
-  FileText,
-  Star,
-  Upload,
-  CheckCircle,
-  Award,
-  AlertTriangle,
-  Plus,
-  Pencil,
-  Trash2,
-  Loader2,
-} from 'lucide-react';
-import type { Applicant, ApplicantJourney, JourneyEventType, Cohort, ApplicantRole, ApplicantStatus } from '@/types';
-
-const ROLE_LABELS: Record<string, string> = {
-  product_manager: 'Product Manager',
-  product_designer: 'Product Designer',
-  project_manager: 'Project Manager',
-  frontend: 'Frontend',
-  backend: 'Backend',
-  qa: 'QA',
-};
-
-const formatRole = (role: string) =>
-  ROLE_LABELS[role] || role.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  AnimatedIcon,
+  Banner,
+  Button,
+  Checkbox,
+  DataTable,
+  EmptyState,
+  IconButton,
+  Metric,
+  PageHeader,
+  Select,
+  StatusBadge,
+  SubmissionLink,
+  TextField,
+  Timeline,
+} from '@/components/mentorled';
+import type { Applicant, ApplicantJourney, JourneyEventType, Cohort, ApplicantRole, ApplicantStatus as ApplicantStatusValue } from '@/types';
 
 type ApplicantForm = {
   cohort_id: string;
   name: string;
   email: string;
   role: ApplicantRole;
-  status: ApplicantStatus;
+  status: ApplicantStatusValue;
   portfolio_url: string;
   github_url: string;
   linkedin_url: string;
@@ -70,23 +55,38 @@ const EMPTY_FORM: ApplicantForm = {
   time_commitment: false,
 };
 
-const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100';
-const labelClass = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
+const JOURNEY_EVENT: Record<JourneyEventType, { icon: string; tone?: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }> = {
+  applied: { icon: 'file' },
+  evaluation: { icon: 'zap', tone: 'info' },
+  submission: { icon: 'upload' },
+  decision: { icon: 'check' },
+  fellow_started: { icon: 'flag', tone: 'success' },
+};
+
+const RISK_STATUS: Record<string, string> = { on_track: 'on_track', monitor: 'watch', at_risk: 'at_risk', critical: 'at_risk' };
+
+const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function ApplicantsPageContent() {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
   const [applicants, setApplicants] = useState<Applicant[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => searchParams?.get('search') || '');
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [selectedCohort, setSelectedCohort] = useState<string>('');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
+
+  // Follow the top-bar search when it navigates here with a new ?search=
+  const searchParam = searchParams?.get('search') || '';
+  useEffect(() => {
+    if (searchParam) setSearchQuery(searchParam);
+  }, [searchParam]);
 
   useEffect(() => {
     fetchApplicants();
@@ -117,7 +117,6 @@ function ApplicantsPageContent() {
   const filteredApplicants = useMemo(() => {
     let filtered = [...applicants];
 
-    // Search filter
     if (searchQuery) {
       filtered = filtered.filter(
         (app) =>
@@ -125,23 +124,15 @@ function ApplicantsPageContent() {
           app.email.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
-
-    // Status filter
     if (selectedStatuses.length > 0) {
       filtered = filtered.filter((app) => selectedStatuses.includes(app.status));
     }
-
-    // Role filter
     if (selectedRoles.length > 0) {
       filtered = filtered.filter((app) => selectedRoles.includes(app.role));
     }
-
-    // Cohort filter
     if (selectedCohort) {
       filtered = filtered.filter((app) => app.cohort_id === selectedCohort);
     }
-
-    // Date range filter
     if (dateFrom) {
       filtered = filtered.filter((app) => new Date(app.applied_at) >= new Date(dateFrom));
     }
@@ -154,32 +145,20 @@ function ApplicantsPageContent() {
     return filtered;
   }, [applicants, searchQuery, selectedStatuses, selectedRoles, selectedCohort, dateFrom, dateTo]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredApplicants.length / itemsPerPage);
-  const paginatedApplicants = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredApplicants.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredApplicants, currentPage, itemsPerPage]);
-
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedStatuses, selectedRoles, selectedCohort, dateFrom, dateTo, itemsPerPage]);
-
   const statusOptions = [
-    { value: 'applied', label: 'Applied' },
-    { value: 'screening', label: 'Screening' },
-    { value: 'eligible', label: 'Eligible' },
-    { value: 'not_eligible', label: 'Not Eligible' },
-    { value: 'microship_pending', label: 'Microship Pending' },
-    { value: 'microship_submitted', label: 'Microship Submitted' },
-    { value: 'microship_evaluated', label: 'Microship Evaluated' },
-    { value: 'accepted', label: 'Accepted' },
-    { value: 'rejected', label: 'Rejected' },
-    { value: 'withdrawn', label: 'Withdrawn' },
-  ];
+    'applied',
+    'screening',
+    'eligible',
+    'not_eligible',
+    'microship_pending',
+    'microship_submitted',
+    'microship_evaluated',
+    'accepted',
+    'rejected',
+    'withdrawn',
+  ].map((value) => ({ value, label: words(value) }));
 
-  const roleOptions = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
+  const roleOptions = Object.entries(TRACK_LABEL).map(([value, label]) => ({ value, label }));
 
   // Create / edit modal state
   const [formOpen, setFormOpen] = useState(false);
@@ -264,14 +243,6 @@ function ApplicantsPageContent() {
   const [journey, setJourney] = useState<ApplicantJourney | null>(null);
   const [loadingJourney, setLoadingJourney] = useState(false);
 
-  const JOURNEY_EVENT_CONFIG: Record<JourneyEventType, { icon: typeof FileText; color: string; bg: string }> = {
-    applied: { icon: FileText, color: 'text-blue-600', bg: 'bg-blue-100' },
-    evaluation: { icon: Star, color: 'text-purple-600', bg: 'bg-purple-100' },
-    submission: { icon: Upload, color: 'text-teal-600', bg: 'bg-teal-100' },
-    decision: { icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-100' },
-    fellow_started: { icon: Award, color: 'text-amber-600', bg: 'bg-amber-100' },
-  };
-
   const handleViewJourney = async (applicantId: string) => {
     setJourneyOpen(true);
     setLoadingJourney(true);
@@ -286,586 +257,408 @@ function ApplicantsPageContent() {
     }
   };
 
-  return (
+  const cohortName = (id: string) => cohorts.find((c) => c.id === id)?.name || '';
 
-      <AppLayout>
-        {loading ? (
-          <div className="space-y-6">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">Applicants</h1>
-              <p className="mt-2 text-gray-600">View and manage all program applicants</p>
-            </div>
-            <Card>
-              <TableSkeleton rows={10} columns={7} />
-            </Card>
-          </div>
+  const columns = [
+    {
+      key: 'name',
+      label: 'Applicant',
+      sortable: true,
+      render: (a: Applicant) => (
+        <span className="ml-cell">
+          <b>{a.name}</b>
+          <small>{a.email}</small>
+        </span>
+      ),
+      export: (a: Applicant) => `${a.name} <${a.email}>`,
+    },
+    { key: 'role', label: 'Track', sortable: true, render: (a: Applicant) => trackLabel(a.role), export: (a: Applicant) => trackLabel(a.role) },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (a: Applicant) => <ApplicantStatus status={a.status} />,
+      export: (a: Applicant) => words(a.status),
+    },
+    {
+      key: 'source',
+      label: 'Source',
+      sortable: true,
+      render: (a: Applicant) => (a.source ? sourceLabel(a.source) : <span style={{ color: 'var(--fg3)' }}>Not recorded</span>),
+      export: (a: Applicant) => (a.source ? sourceLabel(a.source) : ''),
+    },
+    {
+      key: 'applied_at',
+      label: 'Applied',
+      sortable: true,
+      render: (a: Applicant) => <span className="ml-num">{day(a.applied_at)}</span>,
+      export: (a: Applicant) => day(a.applied_at),
+    },
+    {
+      key: 'links',
+      label: 'Submissions',
+      render: (a: Applicant) =>
+        a.portfolio_url || a.github_url ? (
+          <span className="ml-cell-row" onClick={(e) => e.stopPropagation()}>
+            {a.portfolio_url && <SubmissionLink url={a.portfolio_url} compact />}
+            {a.github_url && <SubmissionLink url={a.github_url} compact />}
+          </span>
         ) : (
-          <div className="space-y-6">
-        {/* Page header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Applicants</h1>
-            <p className="mt-2 text-gray-600">
-              View and manage all program applicants
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-gray-600 dark:text-gray-400">
-              {filteredApplicants.length} of {applicants.length} applicants
-            </div>
-            <Button onClick={openCreate}>
-              <Plus className="mr-1 h-4 w-4" />
-              Add applicant
-            </Button>
-          </div>
-        </div>
+          <span style={{ color: 'var(--fg3)' }}>None</span>
+        ),
+      export: (a: Applicant) => [a.portfolio_url, a.github_url].filter(Boolean).join(' '),
+    },
+    {
+      label: 'Actions',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (a: Applicant) => (
+        <span className="ml-cell-row" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+          <Button size="sm" variant="secondary" iconLeft="eye" onClick={() => handleViewJourney(a.id)}>
+            Journey
+          </Button>
+          <IconButton icon="pen" label={`Edit ${a.name}`} size="sm" onClick={() => openEdit(a)} />
+          <IconButton icon="trash" label={`Delete ${a.name}`} size="sm" onClick={() => setDeleteTarget(a)} />
+        </span>
+      ),
+    },
+  ];
 
-        {/* Search and Filters */}
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <SearchInput
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Search by name or email..."
-              className="flex-1"
-            />
-            <FilterDropdown
-              label="Status"
-              options={statusOptions}
-              selected={selectedStatuses}
-              onChange={setSelectedStatuses}
-            />
-            <FilterDropdown
-              label="Role"
-              options={roleOptions}
-              selected={selectedRoles}
-              onChange={setSelectedRoles}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
+  const count = (s: string) => applicants.filter((a) => a.status === s).length;
+
+  return (
+    <AppLayout>
+      <PageHeader
+        title="Applicants"
+        description="View and manage everyone who has applied, across every cohort."
+        meta={loading ? undefined : `${filteredApplicants.length.toLocaleString('en-GB')} of ${applicants.length.toLocaleString('en-GB')} applicants`}
+        actions={
+          <Button iconLeft="plus" onClick={openCreate}>
+            Add Applicant
+          </Button>
+        }
+      />
+
+      {!loading && (
+        <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+          <Metric label="Total" value={applicants.length} />
+          <Metric label="Applied" value={count('applied')} note="Waiting to be screened" />
+          <Metric label="Accepted" value={count('accepted')} />
+          <Metric label="Rejected" value={count('rejected')} />
+        </div>
+      )}
+
+      <DataTable
+        title="All applicants"
+        columns={columns}
+        rows={filteredApplicants}
+        loading={loading}
+        search={false}
+        pageSize={itemsPerPage}
+        exportName="applicants"
+        onRowClick={(a: Applicant) => handleViewJourney(a.id)}
+        toolbar={
+          <>
+            <SearchInput value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or email" />
             <select
-              value={selectedCohort}
-              onChange={e => setSelectedCohort(e.target.value)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+              aria-label="Rows per page"
+              value={itemsPerPage}
+              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+              className="ml-input ml-select"
+              style={{ width: 'auto' }}
             >
-              <option value="">All Cohorts</option>
-              {cohorts.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+              {[10, 25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n} per page
+                </option>
               ))}
             </select>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-gray-600">From:</label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={e => setDateFrom(e.target.value)}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-              />
-              <label className="text-sm text-gray-600">To:</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={e => setDateTo(e.target.value)}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-              />
-            </div>
+          </>
+        }
+        filters={
+          <div className="flex flex-wrap items-end gap-3">
+            <FilterDropdown label="Status" options={statusOptions} selected={selectedStatuses} onChange={setSelectedStatuses} />
+            <FilterDropdown label="Track" options={roleOptions} selected={selectedRoles} onChange={setSelectedRoles} />
+            <Select aria-label="Cohort" value={selectedCohort} onChange={(e) => setSelectedCohort(e.target.value)} style={{ width: 'auto' }}>
+              <option value="">All cohorts</option>
+              {cohorts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            <TextField label="Applied from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            <TextField label="Applied to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
-        </div>
+        }
+        empty={
+          applicants.length === 0 ? (
+            <EmptyState icon="users" title="No applicants yet" action={<Button size="sm" variant="secondary" iconLeft="plus" onClick={openCreate}>Add Applicant</Button>}>
+              Applicants appear here when they apply or when you add them.
+            </EmptyState>
+          ) : (
+            <EmptyState icon="search" title="No applicants match">
+              Try a different search or clear the filters.
+            </EmptyState>
+          )
+        }
+      />
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-4">
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Total</p>
-              <p className="mt-2 text-3xl font-bold text-gray-900">{applicants.length}</p>
+      {/* Journey Modal */}
+      <Modal
+        open={journeyOpen}
+        onOpenChange={setJourneyOpen}
+        title={journey ? journey.applicant.name : 'Applicant Journey'}
+        description={journey ? `${journey.applicant.email} · ${trackLabel(journey.applicant.role)}` : undefined}
+        size="lg"
+        footer={
+          <Button variant="ghost" onClick={() => setJourneyOpen(false)}>
+            Close
+          </Button>
+        }
+      >
+        {loadingJourney ? (
+          <div className="flex items-center justify-center gap-2 py-8" style={{ color: 'var(--fg3)' }}>
+            <AnimatedIcon name="loader" size={18} />
+            Loading journey
+          </div>
+        ) : journey ? (
+          <div className="ml-stack" style={{ gap: 20 }}>
+            <div className="flex flex-wrap items-center gap-3">
+              <ApplicantStatus status={journey.applicant.status} />
+              {journey.applicant.applied_at && (
+                <span className="ml-num text-sm" style={{ color: 'var(--fg3)' }}>
+                  Applied {day(journey.applicant.applied_at)}
+                </span>
+              )}
             </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Applied</p>
-              <p className="mt-2 text-3xl font-bold text-blue-600">
-                {applicants.filter(a => a.status === 'applied').length}
-              </p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Accepted</p>
-              <p className="mt-2 text-3xl font-bold text-green-600">
-                {applicants.filter(a => a.status === 'accepted').length}
-              </p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Rejected</p>
-              <p className="mt-2 text-3xl font-bold text-red-600">
-                {applicants.filter(a => a.status === 'rejected').length}
-              </p>
-            </div>
-          </Card>
-        </div>
 
-        {/* Applicants table */}
-        <Card padding={false}>
-          <CardHeader className="px-6 pt-6">
-            <CardTitle>All Applicants</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Applied Date</TableHead>
-                  <TableHead>Links</TableHead>
-                  <TableHead>{'Actions'}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginatedApplicants.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-sm text-gray-500">
-                      No applicants found
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedApplicants.map((applicant) => (
-                    <TableRow key={applicant.id}>
-                      <TableCell className="font-medium">{applicant.name}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center space-x-2">
-                          <Mail className="h-4 w-4 text-gray-400" />
-                          <span>{applicant.email}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <span>{formatRole(applicant.role)}</span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusBadgeVariant(applicant.status)}>
-                          {applicant.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="capitalize">{applicant.source || 'N/A'}</span>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(applicant.applied_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex space-x-3">
-                          {applicant.portfolio_url && (
-                            <a
-                              href={applicant.portfolio_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-800"
-                              title="Portfolio"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          )}
-                          {applicant.github_url && (
-                            <a
-                              href={applicant.github_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-blue-600 hover:text-blue-800"
-                              title="GitHub"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleViewJourney(applicant.id)}
-                          >
-                            <Eye className="mr-1 h-3 w-3" />
-                            Journey
-                          </Button>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openEdit(applicant); }}
-                            aria-label={`Edit ${applicant.name}`}
-                            title="Edit"
-                            className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-gray-700 dark:hover:text-blue-400"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setDeleteTarget(applicant); }}
-                            aria-label={`Delete ${applicant.name}`}
-                            title="Delete"
-                            className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-          {filteredApplicants.length > 0 && (
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              totalItems={filteredApplicants.length}
-              itemsPerPage={itemsPerPage}
-              onPageChange={setCurrentPage}
-              onItemsPerPageChange={setItemsPerPage}
-            />
-          )}
-        </Card>
-        {/* Journey Modal */}
-        <Modal
-          open={journeyOpen}
-          onOpenChange={setJourneyOpen}
-          title={journey ? `Journey - ${journey.applicant.name}` : 'Applicant Journey'}
-          size="lg"
-        >
-          {loadingJourney ? (
-            <div className="py-8 text-center text-gray-500">Loading journey...</div>
-          ) : journey ? (
-            <div className="space-y-6 max-h-[70vh] overflow-y-auto">
-              {/* Applicant header */}
-              <div className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
-                <div>
-                  <p className="text-sm text-gray-500">{journey.applicant.email}</p>
-                  <p className="text-sm text-gray-500 mt-0.5">
-                    {formatRole(journey.applicant.role)}
-                  </p>
-                </div>
-                <Badge variant={getStatusBadgeVariant(journey.applicant.status)}>
-                  {journey.applicant.status}
-                </Badge>
-              </div>
-
-              {/* Fellow card */}
-              {journey.fellow && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Award className="h-4 w-4 text-amber-600" />
-                    <span className="text-sm font-medium text-amber-800">Fellow Status</span>
+            {journey.fellow && (
+              <div className="ml-eval__block">
+                <h4>Fellow status</h4>
+                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  <div>
+                    <dt style={{ color: 'var(--fg3)' }}>Status</dt>
+                    <dd className="font-medium">{words(journey.fellow.status)}</dd>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                  {journey.fellow.microship_score != null && (
                     <div>
-                      <span className="text-gray-500">Status:</span>{' '}
-                      <span className="font-medium capitalize">{journey.fellow.status.replace('_', ' ')}</span>
+                      <dt style={{ color: 'var(--fg3)' }}>Microship</dt>
+                      <dd className="ml-num font-medium">{journey.fellow.microship_score}</dd>
                     </div>
-                    {journey.fellow.microship_score != null && (
-                      <div>
-                        <span className="text-gray-500">Microship:</span>{' '}
-                        <span className="font-medium">{journey.fellow.microship_score}</span>
-                      </div>
-                    )}
-                    {journey.fellow.milestone_1_score != null && (
-                      <div>
-                        <span className="text-gray-500">M1:</span>{' '}
-                        <span className="font-medium">{journey.fellow.milestone_1_score}</span>
-                      </div>
-                    )}
-                    {journey.fellow.current_risk_level && (
-                      <div>
-                        <span className="text-gray-500">Risk:</span>{' '}
-                        <Badge variant={
-                          journey.fellow.current_risk_level === 'critical' ? 'danger' :
-                          journey.fellow.current_risk_level === 'at_risk' ? 'warning' :
-                          'info'
-                        }>
-                          {journey.fellow.current_risk_level}
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Timeline */}
-              {journey.timeline.length === 0 ? (
-                <div className="py-8 text-center text-gray-500">
-                  <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                  <p className="mt-2">No journey events yet.</p>
-                </div>
-              ) : (
-                <div className="relative pl-8">
-                  {/* Vertical line */}
-                  <div className="absolute left-3.5 top-2 bottom-2 w-0.5 bg-gray-200" />
-
-                  <div className="space-y-6">
-                    {journey.timeline.map((event, idx) => {
-                      const config = JOURNEY_EVENT_CONFIG[event.type] || JOURNEY_EVENT_CONFIG.applied;
-                      const EventIcon = config.icon;
-
-                      return (
-                        <div key={idx} className="relative flex gap-4">
-                          {/* Icon dot */}
-                          <div className={`absolute -left-8 flex h-7 w-7 items-center justify-center rounded-full ${config.bg}`}>
-                            <EventIcon className={`h-3.5 w-3.5 ${config.color}`} />
-                          </div>
-
-                          {/* Content */}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <span className="text-sm font-medium text-gray-900">
-                                {event.title}
-                              </span>
-                              <span className="text-xs text-gray-400">
-                                {new Date(event.date).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            </div>
-                            <p className="text-sm text-gray-600">{event.description}</p>
-
-                            {/* Expandable metadata */}
-                            {event.metadata && event.type === 'submission' && event.metadata.submission_url && (
-                              <a
-                                href={event.metadata.submission_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 mt-1 text-xs text-blue-600 hover:text-blue-800"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                                View Submission
-                              </a>
-                            )}
-                            {event.metadata && event.type === 'evaluation' && event.metadata.overall_score != null && (
-                              <div className="mt-1 text-xs text-gray-500">
-                                Score: {event.metadata.overall_score}
-                                {event.metadata.confidence != null && (
-                                  <> | Confidence: {Math.round(event.metadata.confidence * 100)}%</>
-                                )}
-                              </div>
-                            )}
-                            {event.metadata && event.type === 'decision' && event.metadata.made_by_name && (
-                              <div className="mt-1 text-xs text-gray-500">
-                                By: {event.metadata.made_by_name}
-                                {event.metadata.ai_assisted && ' (AI-assisted)'}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Close */}
-              <div className="flex justify-end pt-4 border-t">
-                <Button variant="secondary" onClick={() => setJourneyOpen(false)}>
-                  Close
-                </Button>
+                  )}
+                  {journey.fellow.milestone_1_score != null && (
+                    <div>
+                      <dt style={{ color: 'var(--fg3)' }}>Milestone 1</dt>
+                      <dd className="ml-num font-medium">{journey.fellow.milestone_1_score}</dd>
+                    </div>
+                  )}
+                  {journey.fellow.current_risk_level && (
+                    <div>
+                      <dt style={{ color: 'var(--fg3)' }}>Risk</dt>
+                      <dd>
+                        <StatusBadge
+                          status={RISK_STATUS[journey.fellow.current_risk_level] || journey.fellow.current_risk_level}
+                          label={journey.fellow.current_risk_level === 'critical' ? 'Critical' : undefined}
+                        />
+                      </dd>
+                    </div>
+                  )}
+                </dl>
               </div>
+            )}
+
+            {journey.timeline.length === 0 ? (
+              <EmptyState icon="file" title="No journey events yet">
+                Events appear here as the applicant moves through screening and the microship.
+              </EmptyState>
+            ) : (
+              <Timeline
+                items={journey.timeline.map((event) => {
+                  const cfg = JOURNEY_EVENT[event.type] || JOURNEY_EVENT.applied;
+                  const md = event.metadata;
+                  let meta: React.ReactNode = undefined;
+                  if (md && event.type === 'evaluation' && md.overall_score != null) {
+                    meta = `Score ${md.overall_score}${md.confidence != null ? ` · ${Math.round(md.confidence * 100)}% confidence` : ''}`;
+                  } else if (md && event.type === 'decision' && md.made_by_name) {
+                    meta = `By ${md.made_by_name}${md.ai_assisted ? ' · assisted evaluation' : ''}`;
+                  }
+                  return {
+                    title: event.title,
+                    time: dateTime(event.date),
+                    icon: cfg.icon,
+                    tone: cfg.tone,
+                    body: (
+                      <>
+                        {event.description}
+                        {md && event.type === 'submission' && md.submission_url && (
+                          <span className="mt-2 block">
+                            <SubmissionLink url={md.submission_url} />
+                          </span>
+                        )}
+                      </>
+                    ),
+                    meta,
+                  };
+                })}
+              />
+            )}
+          </div>
+        ) : (
+          <Banner tone="danger" title="Journey could not be loaded">
+            Check that the backend is running, then open the journey again.
+          </Banner>
+        )}
+      </Modal>
+
+      {/* Create / Edit Applicant Modal */}
+      <Modal
+        open={formOpen}
+        onOpenChange={(o) => {
+          if (!saving) setFormOpen(o);
+        }}
+        title={editingApplicant ? `Edit Applicant` : 'Add Applicant'}
+        description={editingApplicant ? editingApplicant.name : undefined}
+        size="lg"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setFormOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button type="submit" form="applicant-form" loading={saving} disabled={saving}>
+              {editingApplicant ? 'Save Changes' : 'Add Applicant'}
+            </Button>
+          </>
+        }
+      >
+        <form id="applicant-form" onSubmit={handleSave} className="ml-stack" style={{ gap: 16 }}>
+          {editingApplicant ? (
+            <div className="ml-eval__block">
+              <span className="ml-cell">
+                <b>{editingApplicant.name}</b>
+                <small>{editingApplicant.email}</small>
+              </span>
+              <p className="mt-1 text-sm" style={{ color: 'var(--fg2)' }}>
+                {trackLabel(editingApplicant.role)} · {cohortName(editingApplicant.cohort_id) || 'Unknown cohort'}
+              </p>
+              <p className="mt-1 text-sm" style={{ color: 'var(--fg3)' }}>
+                Name, email, track and cohort can&apos;t be changed.
+              </p>
             </div>
           ) : (
-            <div className="py-8 text-center text-gray-500">Failed to load journey data.</div>
+            <>
+              <Select label="Cohort" id="applicant-cohort" required value={form.cohort_id} onChange={(e) => setField('cohort_id', e.target.value)}>
+                <option value="" disabled>
+                  Select a cohort
+                </option>
+                {cohorts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <TextField label="Name" id="applicant-name" required value={form.name} onChange={(e) => setField('name', e.target.value)} />
+                <TextField label="Email" id="applicant-email" type="email" required value={form.email} onChange={(e) => setField('email', e.target.value)} />
+              </div>
+              <Select
+                label="Track"
+                id="applicant-role"
+                value={form.role}
+                onChange={(e) => setField('role', e.target.value as ApplicantRole)}
+                options={roleOptions}
+              />
+            </>
           )}
-        </Modal>
 
-        {/* Create / Edit Applicant Modal */}
-        <Modal
-          open={formOpen}
-          onOpenChange={(o) => { if (!saving) setFormOpen(o); }}
-          title={editingApplicant ? `Edit applicant - ${editingApplicant.name}` : 'Add applicant'}
-          size="lg"
-        >
-          <form onSubmit={handleSave} className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-            {editingApplicant ? (
-              <div className="rounded-lg bg-gray-50 px-4 py-3 text-sm dark:bg-gray-900/50">
-                <p className="font-medium text-gray-900 dark:text-white">{editingApplicant.name}</p>
-                <p className="text-gray-500 dark:text-gray-400">{editingApplicant.email}</p>
-                <p className="mt-0.5 text-gray-500 dark:text-gray-400">
-                  {formatRole(editingApplicant.role)}
-                  {' · '}
-                  {cohorts.find((c) => c.id === editingApplicant.cohort_id)?.name || 'Unknown cohort'}
-                </p>
-                <p className="mt-1 text-xs text-gray-400">Name, email, role and cohort can&apos;t be changed.</p>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="applicant-cohort" className={labelClass}>Cohort *</label>
-                  <select
-                    id="applicant-cohort"
-                    required
-                    value={form.cohort_id}
-                    onChange={(e) => setField('cohort_id', e.target.value)}
-                    className={inputClass}
-                  >
-                    <option value="" disabled>Select a cohort</option>
-                    {cohorts.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="applicant-name" className={labelClass}>Name *</label>
-                    <input
-                      id="applicant-name"
-                      required
-                      value={form.name}
-                      onChange={(e) => setField('name', e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="applicant-email" className={labelClass}>Email *</label>
-                    <input
-                      id="applicant-email"
-                      type="email"
-                      required
-                      value={form.email}
-                      onChange={(e) => setField('email', e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="applicant-role" className={labelClass}>Role *</label>
-                  <select
-                    id="applicant-role"
-                    value={form.role}
-                    onChange={(e) => setField('role', e.target.value as ApplicantRole)}
-                    className={inputClass}
-                  >
-                    {roleOptions.map((r) => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            )}
+          {editingApplicant && (
+            <Select
+              label="Status"
+              id="applicant-status"
+              value={form.status}
+              onChange={(e) => setField('status', e.target.value as ApplicantStatusValue)}
+              options={statusOptions}
+            />
+          )}
 
-            {editingApplicant && (
-              <div>
-                <label htmlFor="applicant-status" className={labelClass}>Status</label>
-                <select
-                  id="applicant-status"
-                  value={form.status}
-                  onChange={(e) => setField('status', e.target.value as ApplicantStatus)}
-                  className={inputClass}
-                >
-                  {statusOptions.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </select>
-              </div>
-            )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <TextField
+              label="Portfolio URL"
+              id="applicant-portfolio"
+              type="url"
+              value={form.portfolio_url}
+              onChange={(e) => setField('portfolio_url', e.target.value)}
+              placeholder="https://"
+            />
+            <TextField
+              label="GitHub URL"
+              id="applicant-github"
+              type="url"
+              value={form.github_url}
+              onChange={(e) => setField('github_url', e.target.value)}
+              placeholder="https://github.com/"
+            />
+            <TextField
+              label="LinkedIn URL"
+              id="applicant-linkedin"
+              type="url"
+              value={form.linkedin_url}
+              onChange={(e) => setField('linkedin_url', e.target.value)}
+              placeholder="https://linkedin.com/in/"
+            />
+          </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label htmlFor="applicant-portfolio" className={labelClass}>Portfolio URL</label>
-                <input
-                  id="applicant-portfolio"
-                  type="url"
-                  value={form.portfolio_url}
-                  onChange={(e) => setField('portfolio_url', e.target.value)}
-                  placeholder="https://"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="applicant-github" className={labelClass}>GitHub URL</label>
-                <input
-                  id="applicant-github"
-                  type="url"
-                  value={form.github_url}
-                  onChange={(e) => setField('github_url', e.target.value)}
-                  placeholder="https://github.com/"
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="applicant-linkedin" className={labelClass}>LinkedIn URL</label>
-                <input
-                  id="applicant-linkedin"
-                  type="url"
-                  value={form.linkedin_url}
-                  onChange={(e) => setField('linkedin_url', e.target.value)}
-                  placeholder="https://linkedin.com/in/"
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="applicant-project" className={labelClass}>Project description</label>
-              <textarea
-                id="applicant-project"
-                rows={3}
-                value={form.project_description}
-                onChange={(e) => setField('project_description', e.target.value)}
-                className={inputClass}
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input
-                type="checkbox"
-                checked={form.time_commitment}
-                onChange={(e) => setField('time_commitment', e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
-              />
-              Can commit the required time
+          <div className="ml-field">
+            <label htmlFor="applicant-project" className="ml-field__label">
+              Project description
             </label>
+            <textarea
+              id="applicant-project"
+              rows={3}
+              className="ml-input"
+              value={form.project_description}
+              onChange={(e) => setField('project_description', e.target.value)}
+            />
+          </div>
 
-            {formError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-                {formError}
-              </div>
-            )}
+          <Checkbox
+            label="Can commit the required time"
+            checked={form.time_commitment}
+            onChange={(e) => setField('time_commitment', e.target.checked)}
+          />
 
-            <div className="flex justify-end gap-3 border-t pt-4 dark:border-gray-700">
-              <Button type="button" variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editingApplicant ? 'Save changes' : 'Add applicant'}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+          {formError && (
+            <Banner tone="danger" title="Not saved">
+              {formError}
+            </Banner>
+          )}
+        </form>
+      </Modal>
 
-        <ConfirmDelete
-          open={!!deleteTarget}
-          onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
-          entity="applicant"
-          name={deleteTarget?.name}
-          details="Their evaluations and submissions will also be deleted."
-          onConfirm={() => applicantsAPI.delete(deleteTarget!.id)}
-          onDeleted={() => {
-            toast(`Deleted ${deleteTarget?.name ?? 'applicant'}`, 'success');
-            setDeleteTarget(null);
-            fetchApplicants();
-          }}
-        />
-        </div>
-        )}
-      </AppLayout>
-
+      <ConfirmDelete
+        open={!!deleteTarget}
+        onOpenChange={(o) => {
+          if (!o) setDeleteTarget(null);
+        }}
+        entity="applicant"
+        name={deleteTarget?.name}
+        details="Their evaluations and submissions will also be deleted."
+        onConfirm={() => applicantsAPI.delete(deleteTarget!.id)}
+        onDeleted={() => {
+          toast(`Deleted ${deleteTarget?.name ?? 'applicant'}`, 'success');
+          setDeleteTarget(null);
+          fetchApplicants();
+        }}
+      />
+    </AppLayout>
   );
 }
 
 export default function ApplicantsPage() {
-  return <ApplicantsPageContent />;
+  return (
+    <Suspense fallback={null}>
+      <ApplicantsPageContent />
+    </Suspense>
+  );
 }

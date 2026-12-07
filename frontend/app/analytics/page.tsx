@@ -1,28 +1,28 @@
 'use client';
 
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
+import React, { useEffect, useState, useCallback } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 import { analyticsAPI, challengesAPI, cohortsAPI } from '@/lib/api';
-import {
-  BarChart3,
-  TrendingUp,
-  Users,
-  DollarSign,
-  CheckCircle,
-  Activity,
-  AlertCircle,
-  Download,
-  Target,
-  Flag,
-  Shield,
-  Zap,
-  ArrowRight,
-} from 'lucide-react';
 import type { Cohort, ChallengeAnalytics } from '@/types';
+import { TRACK_LABEL, day, sourceLabel, trackLabel, words } from '@/lib/labels';
+import {
+  AnimatedIcon,
+  BarList,
+  Button,
+  DataTable,
+  DonutChart,
+  EmptyState,
+  LineChart,
+  Metric,
+  PageHeader,
+  ProgressBar,
+  Section,
+  Select,
+  StatusBadge,
+  Tabs,
+} from '@/components/mentorled';
+import { RISK_LABEL, RISK_ORDER, RISK_TONE } from '@/components/risk/RiskLevel';
 
 interface AnalyticsDashboard {
   applicants: {
@@ -100,101 +100,63 @@ interface CohortComparison {
 
 type TabKey = 'overview' | 'pipeline' | 'fellows' | 'challenges' | 'ai';
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'pipeline', label: 'Pipeline' },
-  { key: 'fellows', label: 'Fellows & Risk' },
-  { key: 'challenges', label: 'Challenges' },
-  { key: 'ai', label: 'AI Performance' },
+const TABS: { id: TabKey; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'pipeline', label: 'Pipeline' },
+  { id: 'fellows', label: 'Fellows & Risk' },
+  { id: 'challenges', label: 'Challenges' },
+  { id: 'ai', label: 'AI Performance' },
 ];
 
-const ROLE_LABELS: Record<string, string> = {
-  product_manager: 'Product Manager',
-  product_designer: 'Product Designer',
-  frontend: 'Frontend',
-  backend: 'Backend',
-  qa: 'QA',
+/** Track names as words, used by the CSV export too. */
+const ROLE_LABELS: Record<string, string> = TRACK_LABEL;
+
+const OUTCOME_TONE: Record<string, 'success' | 'warning' | 'neutral'> = {
+  progress: 'success',
+  borderline: 'warning',
+  do_not_progress: 'neutral',
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  applied: 'bg-blue-500',
-  screening: 'bg-yellow-500',
-  eligible: 'bg-purple-500',
-  not_eligible: 'bg-red-400',
-  microship_pending: 'bg-teal-400',
-  microship_submitted: 'bg-teal-500',
-  microship_evaluated: 'bg-teal-600',
-  accepted: 'bg-green-500',
-  rejected: 'bg-red-500',
-  withdrawn: 'bg-gray-400',
+const CONFIDENCE_LABEL: Record<string, string> = {
+  'high (>= 80%)': 'High (80% and over)',
+  'medium (60-79%)': 'Medium (60 to 79%)',
+  'low (< 60%)': 'Low (under 60%)',
 };
 
-const RISK_COLORS: Record<string, string> = {
-  on_track: 'bg-green-500',
-  monitor: 'bg-yellow-500',
-  at_risk: 'bg-orange-500',
-  critical: 'bg-red-500',
+const COHORT_STATUS: Record<string, string> = {
+  active: 'active',
+  completed: 'completed',
+  planning: 'draft',
+  applications_open: 'applied',
+  microship: 'microship',
 };
 
-function HorizontalBar({ value, maxValue, color, label, count }: {
-  value: number; maxValue: number; color: string; label: string; count: number;
-}) {
-  const width = maxValue > 0 ? (value / maxValue) * 100 : 0;
+/** Rows of a stored-value → count map, in words, largest first. */
+const toItems = (m: Record<string, number> | undefined, label: (k: string) => string = words) =>
+  Object.entries(m || {})
+    .map(([k, v]) => ({ label: label(k), value: v }))
+    .sort((a, b) => b.value - a.value);
+
+const sumOf = (m?: Record<string, number>) => Object.values(m || {}).reduce((a, b) => a + b, 0);
+
+/** A daily series for LineChart: day numbers on the axis, the range in the description. */
+function DailyTrend({ data, name }: { data: Array<{ date: string; count: number }>; name: string }) {
+  const dates = data.map((d) => new Date(d.date + 'T00:00:00'));
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-sm text-gray-600 w-32 truncate capitalize">{label}</span>
-      <div className="flex-1 bg-gray-100 rounded-full h-5 relative">
-        <div
-          className={`h-5 rounded-full ${color} transition-all duration-500`}
-          style={{ width: `${Math.max(width, 1)}%` }}
-        />
-      </div>
-      <span className="text-sm font-semibold text-gray-900 w-10 text-right">{count}</span>
-    </div>
+    <LineChart
+      labels={dates.map((d, i) => (i === 0 || d.getDate() === 1 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : String(d.getDate())))}
+      series={[{ name, values: data.map((d) => d.count) }]}
+      height={180}
+      ticks={4}
+      label={`${name} per day`}
+    />
   );
 }
 
-function TrendChart({ data, color, label }: {
-  data: Array<{ date: string; count: number }>; color: string; label: string;
-}) {
-  const maxCount = Math.max(...data.map(d => d.count), 1);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{label}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {data.length === 0 ? (
-          <p className="text-center text-sm text-gray-500 py-8">No data available</p>
-        ) : (
-          <div className="flex items-end gap-1 h-40">
-            {data.map((d, i) => {
-              const height = (d.count / maxCount) * 100;
-              const dateObj = new Date(d.date + 'T00:00:00');
-              const dayLabel = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-              return (
-                <div key={i} className="flex-1 flex flex-col items-center justify-end h-full group relative">
-                  <div className="absolute -top-6 hidden group-hover:block bg-gray-800 text-white text-xs px-2 py-1 rounded whitespace-nowrap z-10">
-                    {dayLabel}: {d.count}
-                  </div>
-                  <div
-                    className={`w-full rounded-t ${color} transition-all duration-300 min-h-[2px]`}
-                    style={{ height: `${Math.max(height, 2)}%` }}
-                  />
-                  {data.length <= 14 && (
-                    <span className="text-[9px] text-gray-400 mt-1 -rotate-45 origin-left whitespace-nowrap">
-                      {dateObj.getDate()}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+const range = (data: Array<{ date: string }>) =>
+  data.length ? `${day(data[0].date + 'T00:00:00')} to ${day(data[data.length - 1].date + 'T00:00:00')}` : undefined;
+
+const pct = (n: number, digits = 1) => `${Number(n || 0).toFixed(digits)}%`;
 
 export default function AnalyticsPage() {
   const [dashboard, setDashboard] = useState<AnalyticsDashboard | null>(null);
@@ -207,6 +169,7 @@ export default function AnalyticsPage() {
   const [selectedCohortId, setSelectedCohortId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const fetchAnalytics = useCallback(async (cohortId?: string) => {
     try {
@@ -326,658 +289,392 @@ export default function AnalyticsPage() {
     URL.revokeObjectURL(url);
   }, [dashboard, funnel, challengeAnalytics, cohorts, selectedCohortId]);
 
-  const maxByRole = useMemo(() => {
-    if (!dashboard) return 0;
-    return Math.max(...Object.values(dashboard.applicants.by_role), 1);
-  }, [dashboard]);
-
-  const maxBySource = useMemo(() => {
-    if (!dashboard) return 0;
-    return Math.max(...Object.values(dashboard.applicants.by_source), 1);
-  }, [dashboard]);
-
-  const maxByStatus = useMemo(() => {
-    if (!dashboard) return 0;
-    return Math.max(...Object.values(dashboard.applicants.by_status), 1);
-  }, [dashboard]);
-
-  const maxFellowStatus = useMemo(() => {
-    if (!dashboard) return 0;
-    return Math.max(...Object.values(dashboard.fellows.by_status), 1);
-  }, [dashboard]);
-
-  const maxRiskLevel = useMemo(() => {
-    if (!dashboard) return 0;
-    const riskValues = Object.values(dashboard.fellows.by_risk_level);
-    return riskValues.length > 0 ? Math.max(...riskValues, 1) : 1;
-  }, [dashboard]);
+  /** Export keeps the download icon moving while the file is prepared. */
+  const exportCsv = useCallback(() => {
+    if (exporting) return;
+    setExporting(true);
+    window.setTimeout(() => {
+      try {
+        handleExportCSV();
+      } finally {
+        window.setTimeout(() => setExporting(false), 900);
+      }
+    }, 50);
+  }, [exporting, handleExportCSV]);
 
   if (loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center h-full">
-          <div className="text-gray-500">Loading analytics...</div>
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }
 
+  type CohortRow = CohortComparison['cohorts'][number];
+  type ChallengeRow = ChallengeAnalytics['per_challenge'][number];
+
+  const num = (key: string, label: string) => ({
+    key,
+    label,
+    sortable: true,
+    align: 'right' as const,
+    render: (r: any) => <span className="ml-num">{Number(r[key] || 0).toLocaleString('en-GB')}</span>,
+  });
+
+  const cohortColumns = [
+    { key: 'name', label: 'Cohort', sortable: true, render: (c: CohortRow) => <b style={{ fontWeight: 600 }}>{c.name}</b> },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (c: CohortRow) => <StatusBadge status={COHORT_STATUS[c.status] || c.status} label={words(c.status)} />,
+      export: (c: CohortRow) => words(c.status),
+    },
+    num('applicant_count', 'Applicants'),
+    num('fellow_count', 'Fellows'),
+    num('accepted_count', 'Accepted'),
+    {
+      key: 'conversion_rate',
+      label: 'Conversion',
+      sortable: true,
+      align: 'right' as const,
+      render: (c: CohortRow) => <span className="ml-num">{c.conversion_rate}%</span>,
+      export: (c: CohortRow) => `${c.conversion_rate}%`,
+    },
+    {
+      key: 'average_eval_score',
+      label: 'Average score',
+      sortable: true,
+      align: 'right' as const,
+      render: (c: CohortRow) => (c.average_eval_score ? <span className="ml-num">{c.average_eval_score}</span> : <span style={{ color: 'var(--fg3)' }}>Not scored</span>),
+    },
+  ];
+
+  const challengeColumns = [
+    { key: 'title', label: 'Challenge', sortable: true, render: (c: ChallengeRow) => <b style={{ fontWeight: 600 }}>{c.title}</b> },
+    { key: 'role_type', label: 'Track', sortable: true, render: (c: ChallengeRow) => trackLabel(c.role_type), export: (c: ChallengeRow) => trackLabel(c.role_type) },
+    num('submission_count', 'Submissions'),
+    num('evaluated_count', 'Evaluated'),
+    {
+      key: 'average_score',
+      label: 'Average score',
+      sortable: true,
+      align: 'right' as const,
+      render: (c: ChallengeRow) => <span className="ml-num">{c.average_score.toFixed(2)} / 4</span>,
+      export: (c: ChallengeRow) => c.average_score.toFixed(2),
+    },
+    {
+      key: 'pass_rate',
+      label: 'Pass rate',
+      sortable: true,
+      width: 180,
+      render: (c: ChallengeRow) => <ProgressBar value={c.pass_rate} size="sm" name={`${c.title} pass rate`} valueLabel={`${c.pass_rate}%`} />,
+      export: (c: ChallengeRow) => `${c.pass_rate}%`,
+    },
+  ];
+
+  const funnelStages = funnel
+    ? [
+        { label: 'Applied', value: funnel.applied },
+        { label: 'Screening', value: funnel.screening },
+        { label: 'Eligible', value: funnel.eligible },
+        { label: 'Microship submitted', value: funnel.microship_submitted },
+        { label: 'Microship evaluated', value: funnel.microship_evaluated },
+        { label: 'Accepted', value: funnel.accepted },
+      ]
+    : [];
+
+  const cost30 = dashboard?.ai_usage.total_cost_30d_usd || 0;
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Analytics & Reporting</h1>
-            <p className="mt-1 text-gray-600">
-              Comprehensive metrics and insights across the platform
-            </p>
-            {dashboard && (
-              <p className="mt-1 text-xs text-gray-400">
-                Last updated: {new Date(dashboard.generated_at).toLocaleString()}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            <select
-              value={selectedCohortId}
-              onChange={(e) => { setSelectedCohortId(e.target.value); setLoading(true); }}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Cohorts</option>
-              {cohorts.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <Button variant="secondary" size="sm" onClick={handleExportCSV}>
-              <Download className="h-4 w-4 mr-1" />
-              Export CSV
+      <PageHeader
+        title="Analytics"
+        description="How applicants move through each cohort, and how fellows are doing."
+        meta={dashboard ? `Updated ${new Date(dashboard.generated_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : undefined}
+        actions={
+          <>
+            <div style={{ minWidth: 220 }}>
+              <Select
+                aria-label="Cohort"
+                value={selectedCohortId}
+                onChange={(e) => { setSelectedCohortId(e.target.value); setLoading(true); }}
+                options={[{ value: '', label: 'All cohorts' }, ...cohorts.map(c => ({ value: c.id, label: c.name }))]}
+              />
+            </div>
+            <Button variant="secondary" onClick={exportCsv} aria-busy={exporting || undefined}>
+              <span className="ml-cell-row" style={{ gap: 8 }}>
+                <AnimatedIcon name="download" size={18} play={exporting} label={exporting ? 'Preparing export' : undefined} />
+                Export CSV
+              </span>
             </Button>
+          </>
+        }
+      />
+
+      <Tabs tabs={TABS} active={activeTab} onChange={(id) => setActiveTab(id as TabKey)} label="Analytics views" />
+
+      {/* Tab: Overview */}
+      {activeTab === 'overview' && (
+        <>
+          <div className="ml-grid" style={{ ['--min' as string]: '180px' }}>
+            <Metric label="Applicants" value={dashboard?.applicants.total || 0} />
+            <Metric label="Fellows" value={dashboard?.fellows.total || 0} />
+            <Metric
+              label="Conversion"
+              value={Number((funnel?.conversion_rate || 0).toFixed(1))}
+              unit="%"
+              note={funnel ? `${funnel.accepted.toLocaleString('en-GB')} of ${funnel.applied.toLocaleString('en-GB')} accepted` : undefined}
+            />
+            {dashboard && dashboard.evaluations.total > 0 ? <Metric label="Evaluations" value={dashboard.evaluations.total} /> : null}
+            {cost30 > 0 ? <Metric label="Evaluation cost" value={`$${cost30.toFixed(2)}`} note="Last 30 days" /> : null}
+            {challengeAnalytics && challengeAnalytics.total_challenges > 0 ? <Metric label="Challenges" value={challengeAnalytics.total_challenges} /> : null}
           </div>
-        </div>
 
-        {/* Tab Navigation */}
-        <div className="border-b border-gray-200">
-          <nav className="flex gap-6 -mb-px">
-            {TABS.map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+          {trends && trends.applications_by_day.length > 0 && (
+            <Section title="Applications" description={`Per day, ${range(trends.applications_by_day)}`}>
+              <DailyTrend data={trends.applications_by_day} name="Applications" />
+            </Section>
+          )}
 
-        {/* Tab: Overview */}
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* 6 Key Metrics */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-              {[
-                { label: 'Applicants', value: dashboard?.applicants.total || 0, icon: Users, color: 'text-blue-600', bg: 'bg-blue-100' },
-                { label: 'Fellows', value: dashboard?.fellows.total || 0, icon: TrendingUp, color: 'text-green-600', bg: 'bg-green-100' },
-                { label: 'AI Evaluations', value: dashboard?.evaluations.total || 0, icon: Activity, color: 'text-purple-600', bg: 'bg-purple-100' },
-                { label: 'AI Cost (30d)', value: `$${dashboard?.ai_usage.total_cost_30d_usd?.toFixed(2) || '0.00'}`, icon: DollarSign, color: 'text-yellow-600', bg: 'bg-yellow-100' },
-                { label: 'Conversion', value: `${funnel?.conversion_rate?.toFixed(1) || '0'}%`, icon: Target, color: 'text-teal-600', bg: 'bg-teal-100' },
-                { label: 'Challenges', value: challengeAnalytics?.total_challenges || 0, icon: Flag, color: 'text-orange-600', bg: 'bg-orange-100' },
-              ].map(stat => {
-                const Icon = stat.icon;
-                return (
-                  <Card key={stat.label}>
-                    <div className="flex items-center gap-3">
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${stat.bg} flex-shrink-0`}>
-                        <Icon className={`h-5 w-5 ${stat.color}`} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-gray-500 truncate">{stat.label}</p>
-                        <p className="text-xl font-bold text-gray-900">{stat.value}</p>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
+          {dashboard && (
+            <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+              <Section title="Applicants by track" description={`${sumOf(dashboard.applicants.by_role).toLocaleString('en-GB')} applicants`}>
+                {Object.keys(dashboard.applicants.by_role).length ? (
+                  <BarList items={toItems(dashboard.applicants.by_role, (k) => ROLE_LABELS[k] || trackLabel(k))} label="Applicants by track" />
+                ) : (
+                  <EmptyState icon="users" title="No applicants yet">Applicants are counted here by track once they apply.</EmptyState>
+                )}
+              </Section>
+              <Section title="Applicants by source" description="Where each application came from">
+                {Object.keys(dashboard.applicants.by_source).length ? (
+                  <BarList items={toItems(dashboard.applicants.by_source, sourceLabel)} label="Applicants by source" />
+                ) : (
+                  <EmptyState icon="users" title="No sources recorded">Sources appear once applications are imported or submitted.</EmptyState>
+                )}
+              </Section>
+            </div>
+          )}
+
+          {cohortComparison && cohortComparison.cohorts.length > 0 && (
+            <DataTable
+              title="Cohort comparison"
+              columns={cohortColumns}
+              rows={cohortComparison.cohorts}
+              search={false}
+              exportName="cohort-comparison"
+            />
+          )}
+        </>
+      )}
+
+      {/* Tab: Pipeline */}
+      {activeTab === 'pipeline' && (
+        <>
+          {funnel && (
+            <Section title="Conversion funnel" description={`Overall conversion ${funnel.conversion_rate.toFixed(1)}%. Each stage shows its share of the stage before.`}>
+              <div className="ml-grid" style={{ ['--min' as string]: '150px' }}>
+                {funnelStages.map((stage, idx, arr) => (
+                  <Metric
+                    key={stage.label}
+                    label={stage.label}
+                    value={stage.value}
+                    note={idx > 0 && arr[idx - 1].value > 0 ? `${((stage.value / arr[idx - 1].value) * 100).toFixed(0)}% of ${arr[idx - 1].label.toLowerCase()}` : idx === 0 ? 'Every application' : undefined}
+                  />
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {dashboard && (
+            <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+              <Section title="Applicants by status" description="Every applicant, by current status">
+                {Object.keys(dashboard.applicants.by_status).length ? (
+                  <BarList items={toItems(dashboard.applicants.by_status)} label="Applicants by status" />
+                ) : (
+                  <EmptyState icon="users" title="No applicant data">Statuses appear once applicants are screened.</EmptyState>
+                )}
+              </Section>
+              {Object.keys(dashboard.evaluations.by_outcome).length > 0 && (
+                <Section title="Evaluation outcomes" description={`${sumOf(dashboard.evaluations.by_outcome).toLocaleString('en-GB')} evaluations`}>
+                  <DonutChart
+                    segments={Object.entries(dashboard.evaluations.by_outcome).map(([outcome, count]) => ({
+                      label: words(outcome),
+                      value: count,
+                      tone: OUTCOME_TONE[outcome] || 'neutral',
+                    }))}
+                    centerLabel="evaluated"
+                    label="Evaluation outcomes"
+                  />
+                </Section>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Tab: Fellows & Risk */}
+      {activeTab === 'fellows' && dashboard && (
+        <>
+          <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+            <Metric label="Fellows" value={dashboard.fellows.total} />
+            <Metric label="Average milestone 1" value={dashboard.fellows.average_milestone_1 ? dashboard.fellows.average_milestone_1.toFixed(1) : 'Not scored'} />
+            <Metric label="Average milestone 2" value={dashboard.fellows.average_milestone_2 ? dashboard.fellows.average_milestone_2.toFixed(1) : 'Not scored'} />
+          </div>
+
+          <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+            <Section title="Fellows by status" description="Every fellow, by current status">
+              {Object.keys(dashboard.fellows.by_status).length ? (
+                <BarList items={toItems(dashboard.fellows.by_status)} label="Fellows by status" />
+              ) : (
+                <EmptyState icon="users" title="No fellow data">Fellows appear once applicants are accepted.</EmptyState>
+              )}
+            </Section>
+            <Section title="Risk levels" description="Fellows by their latest risk level">
+              {sumOf(dashboard.fellows.by_risk_level) > 0 ? (
+                <DonutChart
+                  segments={RISK_ORDER.map((level) => ({
+                    label: RISK_LABEL[level],
+                    value: dashboard.fellows.by_risk_level[level] || 0,
+                    tone: level === 'critical' ? 'ink' : RISK_TONE[level],
+                  }))}
+                  centerLabel="fellows"
+                  label="Fellows by risk level"
+                />
+              ) : (
+                <EmptyState icon="shield" title="No risk assessments yet">Run an assessment from the Risk page to see levels here.</EmptyState>
+              )}
+            </Section>
+          </div>
+
+          <Section title="Risk assessments" description={`${dashboard.risk_assessments.total_assessments.toLocaleString('en-GB')} assessments recorded, by level`}>
+            {dashboard.risk_assessments.total_assessments > 0 ? (
+              <BarList
+                items={RISK_ORDER.map((level) => ({ label: RISK_LABEL[level], value: dashboard.risk_assessments.by_risk_level[level] || 0 }))}
+                label="Risk assessments by level"
+              />
+            ) : (
+              <EmptyState icon="shield" title="No assessments recorded">Assessments are recorded each week from the Risk page.</EmptyState>
+            )}
+          </Section>
+        </>
+      )}
+
+      {/* Tab: Challenges */}
+      {activeTab === 'challenges' && (
+        challengeAnalytics ? (
+          <>
+            <div className="ml-grid" style={{ ['--min' as string]: '160px' }}>
+              <Metric label="Challenges" value={challengeAnalytics.total_challenges} />
+              <Metric label="Submissions" value={challengeAnalytics.total_submissions} />
+              <Metric label="Evaluated" value={challengeAnalytics.total_evaluated} />
+              <Metric label="Waiting for evaluation" value={challengeAnalytics.pending_evaluation} />
+              <Metric label="Average score" value={challengeAnalytics.average_score.toFixed(2)} unit=" / 4" />
+              <Metric label="On time" value={challengeAnalytics.on_time_rate} unit="%" />
             </div>
 
-            {/* Application Trend */}
-            {trends && trends.applications_by_day.length > 0 && (
-              <TrendChart
-                data={trends.applications_by_day}
-                color="bg-blue-400"
-                label="Applications (Last 30 Days)"
+            <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+              <Section title="Outcomes" description="Share of evaluated submissions">
+                {challengeAnalytics.total_evaluated > 0 ? (
+                  <DonutChart
+                    segments={[
+                      { label: 'Pass', value: challengeAnalytics.pass_rate, tone: 'success' },
+                      { label: 'Borderline', value: challengeAnalytics.borderline_rate, tone: 'warning' },
+                      { label: 'Fail', value: challengeAnalytics.fail_rate, tone: 'neutral' },
+                    ]}
+                    centerValue={`${challengeAnalytics.pass_rate}%`}
+                    centerLabel="pass"
+                    label="Challenge outcomes"
+                  />
+                ) : (
+                  <EmptyState icon="target" title="Nothing evaluated yet">Outcomes appear once submissions are evaluated.</EmptyState>
+                )}
+              </Section>
+              {challengeAnalytics.submissions_by_day && challengeAnalytics.submissions_by_day.length > 0 && (
+                <Section title="Submissions" description={`Per day, ${range(challengeAnalytics.submissions_by_day)}`}>
+                  <DailyTrend data={challengeAnalytics.submissions_by_day} name="Submissions" />
+                </Section>
+              )}
+            </div>
+
+            {challengeAnalytics.per_challenge.length > 0 && (
+              <DataTable
+                title="By challenge"
+                columns={challengeColumns}
+                rows={challengeAnalytics.per_challenge}
+                rowKey="challenge_id"
+                searchPlaceholder="Search challenges"
+                searchKeys={['title', 'role_type']}
+                exportName="challenge-analytics"
               />
             )}
+          </>
+        ) : (
+          <Section>
+            <EmptyState icon="flag" title="No challenge data">
+              Challenge numbers appear once a challenge is created and applicants submit to it.
+            </EmptyState>
+          </Section>
+        )
+      )}
 
-            {/* Role + Source Distribution */}
-            {dashboard && (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Applicants by Role</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {Object.entries(dashboard.applicants.by_role).map(([role, count]) => (
-                        <HorizontalBar
-                          key={role}
-                          value={count}
-                          maxValue={maxByRole}
-                          color="bg-blue-400"
-                          label={ROLE_LABELS[role] || role}
-                          count={count}
-                        />
-                      ))}
-                      {Object.keys(dashboard.applicants.by_role).length === 0 && (
-                        <p className="text-center text-sm text-gray-500 py-4">No data</p>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+      {/* Tab: AI Performance */}
+      {activeTab === 'ai' && (
+        aiPerformance && dashboard ? (
+          <>
+            <div className="ml-grid" style={{ ['--min' as string]: '180px' }}>
+              <Metric label="Evaluations" value={aiPerformance.total_evaluations} />
+              <Metric label="Average score" value={dashboard.evaluations.average_score.toFixed(1)} unit=" / 100" />
+              <Metric label="Average confidence" value={(dashboard.evaluations.average_confidence * 100).toFixed(1)} unit="%" />
+              <Metric label="Sent for human review" value={dashboard.evaluations.human_review_rate.toFixed(1)} unit="%" />
+              <Metric
+                label="Overridden by a person"
+                value={aiPerformance.human_override_rate.toFixed(1)}
+                unit="%"
+                note={`${aiPerformance.human_override_count.toLocaleString('en-GB')} ${aiPerformance.human_override_count === 1 ? 'decision' : 'decisions'}`}
+              />
+            </div>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Applicants by Source</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {Object.entries(dashboard.applicants.by_source).map(([source, count]) => (
-                        <HorizontalBar
-                          key={source}
-                          value={count}
-                          maxValue={maxBySource}
-                          color="bg-purple-400"
-                          label={source}
-                          count={count}
-                        />
-                      ))}
-                      {Object.keys(dashboard.applicants.by_source).length === 0 && (
-                        <p className="text-center text-sm text-gray-500 py-4">No data</p>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* Cohort Comparison */}
-            {cohortComparison && cohortComparison.cohorts.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Cohort Comparison</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Cohort</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Applicants</TableHead>
-                          <TableHead>Fellows</TableHead>
-                          <TableHead>Accepted</TableHead>
-                          <TableHead>Conversion</TableHead>
-                          <TableHead>Avg Score</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {cohortComparison.cohorts.map(c => (
-                          <TableRow key={c.id}>
-                            <TableCell><span className="font-medium">{c.name}</span></TableCell>
-                            <TableCell>
-                              <Badge variant={c.status === 'active' ? 'success' : c.status === 'completed' ? 'default' : 'warning'}>
-                                {c.status.replace(/_/g, ' ')}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{c.applicant_count}</TableCell>
-                            <TableCell>{c.fellow_count}</TableCell>
-                            <TableCell>{c.accepted_count}</TableCell>
-                            <TableCell>
-                              <span className="font-semibold">{c.conversion_rate}%</span>
-                            </TableCell>
-                            <TableCell>{c.average_eval_score || '—'}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* Tab: Pipeline */}
-        {activeTab === 'pipeline' && (
-          <div className="space-y-6">
-            {/* Visual Funnel */}
-            {funnel && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Application Conversion Funnel</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    {[
-                      { label: 'Applied', value: funnel.applied, color: 'bg-blue-100 text-blue-800' },
-                      { label: 'Screening', value: funnel.screening, color: 'bg-yellow-100 text-yellow-800' },
-                      { label: 'Eligible', value: funnel.eligible, color: 'bg-purple-100 text-purple-800' },
-                      { label: 'Microship', value: funnel.microship_submitted, color: 'bg-teal-100 text-teal-800' },
-                      { label: 'Evaluated', value: funnel.microship_evaluated, color: 'bg-indigo-100 text-indigo-800' },
-                      { label: 'Accepted', value: funnel.accepted, color: 'bg-green-100 text-green-800' },
-                    ].map((stage, idx, arr) => (
-                      <React.Fragment key={stage.label}>
-                        <div className="text-center flex-1 min-w-[80px]">
-                          <p className="text-2xl font-bold text-gray-900">{stage.value}</p>
-                          <p className={`text-xs font-medium mt-1 inline-block px-2 py-0.5 rounded-full ${stage.color}`}>
-                            {stage.label}
-                          </p>
-                          {idx > 0 && arr[idx - 1].value > 0 && (
-                            <p className="text-[10px] text-gray-400 mt-1">
-                              {((stage.value / arr[idx - 1].value) * 100).toFixed(0)}% from prev
-                            </p>
-                          )}
-                        </div>
-                        {idx < arr.length - 1 && (
-                          <ArrowRight className="h-5 w-5 text-gray-300 flex-shrink-0" />
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                  <div className="text-center mt-4 pt-3 border-t border-gray-100">
-                    <span className="text-sm text-gray-500">Overall Conversion: </span>
-                    <span className="text-lg font-bold text-gray-900">{funnel.conversion_rate.toFixed(1)}%</span>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Applicants by Status */}
-            {dashboard && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Applicants by Status</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {Object.entries(dashboard.applicants.by_status).map(([status, count]) => (
-                      <HorizontalBar
-                        key={status}
-                        value={count}
-                        maxValue={maxByStatus}
-                        color={STATUS_COLORS[status] || 'bg-gray-400'}
-                        label={status.replace(/_/g, ' ')}
-                        count={count}
-                      />
-                    ))}
-                    {Object.keys(dashboard.applicants.by_status).length === 0 && (
-                      <p className="text-center text-sm text-gray-500 py-4">No applicant data</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Evaluation Outcomes */}
-            {dashboard && Object.keys(dashboard.evaluations.by_outcome).length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Evaluation Outcomes</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {Object.entries(dashboard.evaluations.by_outcome).map(([outcome, count]) => (
-                      <div key={outcome} className="text-center p-3 bg-gray-50 rounded-lg">
-                        <p className="text-sm font-medium text-gray-600 capitalize">{outcome.replace(/_/g, ' ')}</p>
-                        <p className="mt-1 text-2xl font-bold text-gray-900">{count}</p>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* Tab: Fellows & Risk */}
-        {activeTab === 'fellows' && (
-          <div className="space-y-6">
-            {/* Fellow Summary */}
-            {dashboard && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Card>
-                  <div className="text-center p-2">
-                    <p className="text-sm font-medium text-gray-600">Total Fellows</p>
-                    <p className="mt-1 text-3xl font-bold text-gray-900">{dashboard.fellows.total}</p>
-                  </div>
-                </Card>
-                <Card>
-                  <div className="text-center p-2">
-                    <p className="text-sm font-medium text-gray-600">Avg Milestone 1</p>
-                    <p className="mt-1 text-3xl font-bold text-gray-900">
-                      {dashboard.fellows.average_milestone_1 ? dashboard.fellows.average_milestone_1.toFixed(1) : '—'}
-                    </p>
-                  </div>
-                </Card>
-                <Card>
-                  <div className="text-center p-2">
-                    <p className="text-sm font-medium text-gray-600">Avg Milestone 2</p>
-                    <p className="mt-1 text-3xl font-bold text-gray-900">
-                      {dashboard.fellows.average_milestone_2 ? dashboard.fellows.average_milestone_2.toFixed(1) : '—'}
-                    </p>
-                  </div>
-                </Card>
-              </div>
-            )}
-
-            {/* Fellows by Status + Risk Level */}
-            {dashboard && (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Fellows by Status</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {Object.entries(dashboard.fellows.by_status).map(([status, count]) => (
-                        <HorizontalBar
-                          key={status}
-                          value={count}
-                          maxValue={maxFellowStatus}
-                          color="bg-blue-400"
-                          label={status.replace(/_/g, ' ')}
-                          count={count}
-                        />
-                      ))}
-                      {Object.keys(dashboard.fellows.by_status).length === 0 && (
-                        <p className="text-center text-sm text-gray-500 py-4">No fellow data</p>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Risk Level Distribution</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {['on_track', 'monitor', 'at_risk', 'critical'].map(level => {
-                        const count = dashboard.fellows.by_risk_level[level] || 0;
-                        return (
-                          <HorizontalBar
-                            key={level}
-                            value={count}
-                            maxValue={maxRiskLevel}
-                            color={RISK_COLORS[level] || 'bg-gray-400'}
-                            label={level.replace(/_/g, ' ')}
-                            count={count}
-                          />
-                        );
-                      })}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* Risk Assessment Stats */}
-            {dashboard && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Risk Assessments</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-                    <div className="text-center p-3 bg-gray-50 rounded-lg">
-                      <p className="text-sm font-medium text-gray-600">Total</p>
-                      <p className="mt-1 text-2xl font-bold text-gray-900">{dashboard.risk_assessments.total_assessments}</p>
-                    </div>
-                    {['on_track', 'monitor', 'at_risk', 'critical'].map(level => (
-                      <div key={level} className="text-center p-3 bg-gray-50 rounded-lg">
-                        <p className="text-sm font-medium text-gray-600 capitalize">{level.replace(/_/g, ' ')}</p>
-                        <p className="mt-1 text-2xl font-bold text-gray-900">
-                          {dashboard.risk_assessments.by_risk_level[level] || 0}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* Tab: Challenges */}
-        {activeTab === 'challenges' && (
-          <div className="space-y-6">
-            {challengeAnalytics ? (
-              <>
-                {/* Challenge Stats Grid */}
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+            <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+              <Section title="Confidence" description="Evaluations by how confident the suggestion was">
+                <BarList
+                  items={Object.entries(aiPerformance.confidence_distribution).map(([level, count]) => ({
+                    label: CONFIDENCE_LABEL[level] || level,
+                    value: count,
+                  }))}
+                  label="Evaluations by confidence"
+                />
+              </Section>
+              <Section title="Usage and cost" description="Last 30 days">
+                <div className="ml-stack" style={{ gap: 12 }}>
                   {[
-                    { label: 'Challenges', value: challengeAnalytics.total_challenges },
-                    { label: 'Submissions', value: challengeAnalytics.total_submissions },
-                    { label: 'Evaluated', value: challengeAnalytics.total_evaluated },
-                    { label: 'Pending', value: challengeAnalytics.pending_evaluation },
-                    { label: 'Pass Rate', value: `${challengeAnalytics.pass_rate}%` },
-                    { label: 'Avg Score', value: challengeAnalytics.average_score.toFixed(2) },
-                    { label: 'On-Time', value: `${challengeAnalytics.on_time_rate}%` },
-                  ].map(stat => (
-                    <Card key={stat.label}>
-                      <div className="text-center p-1">
-                        <p className="text-xs font-medium text-gray-500">{stat.label}</p>
-                        <p className="text-xl font-bold text-gray-900">{stat.value}</p>
-                      </div>
-                    </Card>
+                    { label: 'Model calls', value: dashboard.ai_usage.total_ai_calls_30d.toLocaleString('en-GB') },
+                    { label: 'Total cost', value: `$${dashboard.ai_usage.total_cost_30d_usd.toFixed(2)}` },
+                    { label: 'Average cost per call', value: `$${dashboard.ai_usage.average_cost_per_call.toFixed(4)}` },
+                  ].map((item) => (
+                    <div key={item.label} className="ml-cell-row" style={{ justifyContent: 'space-between', width: '100%', fontSize: 14 }}>
+                      <span style={{ color: 'var(--fg2)' }}>{item.label}</span>
+                      <b className="ml-num" style={{ color: 'var(--fg1)', fontWeight: 600 }}>{item.value}</b>
+                    </div>
                   ))}
                 </div>
+              </Section>
+            </div>
 
-                {/* Outcome Rates */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Card>
-                    <div className="text-center p-3">
-                      <p className="text-sm font-medium text-green-700">Pass Rate</p>
-                      <p className="mt-1 text-3xl font-bold text-green-600">{challengeAnalytics.pass_rate}%</p>
-                    </div>
-                  </Card>
-                  <Card>
-                    <div className="text-center p-3">
-                      <p className="text-sm font-medium text-yellow-700">Borderline Rate</p>
-                      <p className="mt-1 text-3xl font-bold text-yellow-600">{challengeAnalytics.borderline_rate}%</p>
-                    </div>
-                  </Card>
-                  <Card>
-                    <div className="text-center p-3">
-                      <p className="text-sm font-medium text-red-700">Fail Rate</p>
-                      <p className="mt-1 text-3xl font-bold text-red-600">{challengeAnalytics.fail_rate}%</p>
-                    </div>
-                  </Card>
-                </div>
-
-                {/* Per-Challenge Breakdown */}
-                {challengeAnalytics.per_challenge.length > 0 && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Per-Challenge Breakdown</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="overflow-x-auto">
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Challenge</TableHead>
-                              <TableHead>Role</TableHead>
-                              <TableHead>Submissions</TableHead>
-                              <TableHead>Evaluated</TableHead>
-                              <TableHead>Avg Score</TableHead>
-                              <TableHead>Pass Rate</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {challengeAnalytics.per_challenge.map(c => (
-                              <TableRow key={c.challenge_id}>
-                                <TableCell><span className="font-medium">{c.title}</span></TableCell>
-                                <TableCell>
-                                  <Badge variant="secondary">{ROLE_LABELS[c.role_type] || c.role_type}</Badge>
-                                </TableCell>
-                                <TableCell>{c.submission_count}</TableCell>
-                                <TableCell>{c.evaluated_count}</TableCell>
-                                <TableCell>{c.average_score.toFixed(2)}</TableCell>
-                                <TableCell>
-                                  <div className="flex items-center gap-2">
-                                    <div className="flex-1 bg-gray-100 rounded-full h-2 max-w-[80px]">
-                                      <div
-                                        className="h-2 rounded-full bg-green-500"
-                                        style={{ width: `${c.pass_rate}%` }}
-                                      />
-                                    </div>
-                                    <span className="text-sm font-medium">{c.pass_rate}%</span>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Submissions Trend */}
-                {challengeAnalytics.submissions_by_day && challengeAnalytics.submissions_by_day.length > 0 && (
-                  <TrendChart
-                    data={challengeAnalytics.submissions_by_day}
-                    color="bg-teal-400"
-                    label="Challenge Submissions (Last 14 Days)"
-                  />
-                )}
-              </>
-            ) : (
-              <Card>
-                <div className="text-center py-12 text-gray-500">
-                  <Flag className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                  <p>No challenge data available</p>
-                </div>
-              </Card>
+            {trends && trends.evaluations_by_day.length > 0 && (
+              <Section title="Evaluations" description={`Per day, ${range(trends.evaluations_by_day)}`}>
+                <DailyTrend data={trends.evaluations_by_day} name="Evaluations" />
+              </Section>
             )}
-          </div>
-        )}
-
-        {/* Tab: AI Performance */}
-        {activeTab === 'ai' && (
-          <div className="space-y-6">
-            {aiPerformance && dashboard ? (
-              <>
-                {/* Confidence + Summary */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>AI Confidence Distribution</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        {Object.entries(aiPerformance.confidence_distribution).map(([level, count]) => (
-                          <div key={level}>
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-sm font-medium text-gray-700">{level}</span>
-                              <span className="text-sm font-bold text-gray-900">{count}</span>
-                            </div>
-                            <div className="w-full bg-gray-200 rounded-full h-3">
-                              <div
-                                className={`h-3 rounded-full transition-all duration-500 ${
-                                  level.includes('high') ? 'bg-green-500' :
-                                  level.includes('medium') ? 'bg-yellow-500' : 'bg-red-500'
-                                }`}
-                                style={{
-                                  width: `${aiPerformance.total_evaluations > 0 ? (count / aiPerformance.total_evaluations) * 100 : 0}%`
-                                }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>AI Performance Summary</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        {[
-                          { label: 'Average Score', value: `${dashboard.evaluations.average_score.toFixed(1)}/100` },
-                          { label: 'Average Confidence', value: `${(dashboard.evaluations.average_confidence * 100).toFixed(1)}%` },
-                          { label: 'Human Review Rate', value: `${dashboard.evaluations.human_review_rate.toFixed(1)}%` },
-                          { label: 'Human Override Rate', value: `${aiPerformance.human_override_rate.toFixed(1)}%` },
-                          { label: 'Total Evaluations', value: String(aiPerformance.total_evaluations) },
-                          { label: 'Human Overrides', value: String(aiPerformance.human_override_count) },
-                        ].map(item => (
-                          <div key={item.label} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                            <span className="text-sm font-medium text-gray-700">{item.label}</span>
-                            <span className="text-lg font-bold text-gray-900">{item.value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* AI Usage & Costs */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>AI Usage & Cost (Last 30 Days)</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                      <div className="text-center p-4 bg-blue-50 rounded-lg">
-                        <p className="text-sm font-medium text-blue-900">Total AI Calls</p>
-                        <p className="mt-1 text-2xl font-bold text-blue-600">
-                          {dashboard.ai_usage.total_ai_calls_30d}
-                        </p>
-                      </div>
-                      <div className="text-center p-4 bg-green-50 rounded-lg">
-                        <p className="text-sm font-medium text-green-900">Total Cost</p>
-                        <p className="mt-1 text-2xl font-bold text-green-600">
-                          ${dashboard.ai_usage.total_cost_30d_usd.toFixed(2)}
-                        </p>
-                      </div>
-                      <div className="text-center p-4 bg-purple-50 rounded-lg">
-                        <p className="text-sm font-medium text-purple-900">Avg Cost/Call</p>
-                        <p className="mt-1 text-2xl font-bold text-purple-600">
-                          ${dashboard.ai_usage.average_cost_per_call.toFixed(4)}
-                        </p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Evaluations Trend */}
-                {trends && trends.evaluations_by_day.length > 0 && (
-                  <TrendChart
-                    data={trends.evaluations_by_day}
-                    color="bg-purple-400"
-                    label="AI Evaluations (Last 30 Days)"
-                  />
-                )}
-              </>
-            ) : (
-              <Card>
-                <div className="text-center py-12 text-gray-500">
-                  <Zap className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                  <p>No AI performance data available</p>
-                </div>
-              </Card>
-            )}
-          </div>
-        )}
-      </div>
+          </>
+        ) : (
+          <Section>
+            <EmptyState icon="zap" title="No evaluation data">
+              Numbers appear here once applications or submissions are evaluated.
+            </EmptyState>
+          </Section>
+        )
+      )}
     </AppLayout>
   );
 }

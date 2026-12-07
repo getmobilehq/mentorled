@@ -14,6 +14,8 @@ from app.models.risk_assessment import RiskAssessment
 from app.models.warning import Warning
 from app.models.applicant import Applicant
 from app.agents.delivery_agent import DeliveryAgent
+from app.agents.check_in_analyzer import CheckInAnalyzer
+from app.services.risk_service import RiskDetectionService
 from app.utils.email import email_service
 from app.utils.slack import slack_notifier
 from app.services.notification_service import create_notification
@@ -33,40 +35,63 @@ class WarningApproveRequest(BaseModel):
     approved: bool
     edited_message: Optional[str] = None
 
+def _current_week(fellow: Fellow) -> int:
+    """Programme week (1-12) from the cohort start date; week 1 before the start."""
+    start = fellow.cohort.start_date if fellow.cohort else None
+    if not start:
+        return 1
+    days = (datetime.utcnow().date() - start).days
+    return max(1, min(12, days // 7 + 1))
+
+
+async def _load_fellow(db: AsyncSession, fellow_id: UUID) -> Fellow:
+    result = await db.execute(
+        select(Fellow)
+        .options(selectinload(Fellow.applicant), selectinload(Fellow.cohort), selectinload(Fellow.team))
+        .where(Fellow.id == fellow_id)
+    )
+    fellow = result.scalar_one_or_none()
+    if not fellow:
+        raise HTTPException(status_code=404, detail="Fellow not found")
+    return fellow
+
+
 @router.post("/check-in/analyze")
 async def analyze_check_in(
     request: CheckInAnalyzeRequest,
     db: AsyncSession = Depends(get_db)
 ):
-    """Analyze a check-in submission using AI."""
-    # Get check-in
+    """Analyze a check-in submission using AI (same analyzer as the Check-ins page)."""
     result = await db.execute(select(CheckIn).where(CheckIn.id == request.check_in_id))
     check_in = result.scalar_one_or_none()
     if not check_in:
         raise HTTPException(status_code=404, detail="Check-in not found")
+    fellow = await _load_fellow(db, check_in.fellow_id)
 
-    # Get fellow
-    result = await db.execute(select(Fellow).where(Fellow.id == check_in.fellow_id))
-    fellow = result.scalar_one_or_none()
-    if not fellow:
-        raise HTTPException(status_code=404, detail="Fellow not found")
+    analysis = await CheckInAnalyzer().analyze_check_in({
+        "fellow_name": fellow.applicant.name if fellow.applicant else "Unknown",
+        "week": check_in.week,
+        "role": fellow.role,
+        "accomplishments": check_in.accomplishments,
+        "next_focus": check_in.next_focus,
+        "blockers": check_in.blockers,
+        "needs_help": check_in.needs_help,
+        "self_assessment": check_in.self_assessment,
+        "collaboration_rating": check_in.collaboration_rating,
+        "energy_level": check_in.energy_level,
+        "submitted_at": check_in.submitted_at.isoformat(),
+    })
 
-    # Run AI analysis
-    delivery_agent = DeliveryAgent(db)
-    analysis = await delivery_agent.analyze_check_in(check_in, fellow)
-
-    # Update check-in with analysis
-    check_in.ai_analysis = analysis
+    check_in.analysis = analysis
     check_in.sentiment_score = analysis.get("sentiment_score")
     check_in.risk_contribution = analysis.get("risk_contribution")
-
+    check_in.blockers_extracted = analysis.get("blockers_extracted")
+    check_in.action_items = analysis.get("action_items")
+    check_in.analyzed_at = datetime.utcnow()
     await db.commit()
-    await db.refresh(check_in)
 
-    return {
-        "check_in_id": str(check_in.id),
-        "analysis": analysis
-    }
+    return {"check_in_id": str(check_in.id), "analysis": analysis}
+
 
 @router.post("/risk/assess")
 async def assess_risk(
@@ -74,86 +99,62 @@ async def assess_risk(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db)
 ):
-    """Run risk assessment for a fellow."""
-    # Get fellow
-    result = await db.execute(select(Fellow).where(Fellow.id == request.fellow_id))
-    fellow = result.scalar_one_or_none()
-    if not fellow:
-        raise HTTPException(status_code=404, detail="Fellow not found")
+    """Run a risk assessment for a fellow for the current programme week."""
+    fellow = await _load_fellow(db, request.fellow_id)
+    week = _current_week(fellow)
 
-    # Get recent check-ins
-    result = await db.execute(
-        select(CheckIn)
-        .where(CheckIn.fellow_id == request.fellow_id)
-        .order_by(CheckIn.week.desc())
-        .limit(4)
-    )
-    check_ins = list(result.scalars().all())
+    try:
+        data = await RiskDetectionService(db).assess_fellow_risk(fellow.id, week)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    # Run AI risk assessment
-    delivery_agent = DeliveryAgent(db)
-    assessment = await delivery_agent.assess_risk(fellow, check_ins)
-
-    # Create or update risk assessment
-    new_assessment = RiskAssessment(
-        fellow_id=fellow.id,
-        risk_level=assessment["risk_level"],
-        risk_score=assessment["risk_score"],
-        contributing_factors=assessment["contributing_factors"],
-        ai_concerns=assessment["ai_concerns"],
-        recommended_action=assessment["recommended_action"]
-    )
-    db.add(new_assessment)
-
-    # Update fellow's current risk level
-    fellow.current_risk_level = assessment["risk_level"]
-
+    existing = (
+        await db.execute(
+            select(RiskAssessment).where(RiskAssessment.fellow_id == fellow.id, RiskAssessment.week == week)
+        )
+    ).scalar_one_or_none()
+    assessment = existing or RiskAssessment(fellow_id=fellow.id, week=week)
+    assessment.risk_level = data["risk_level"]
+    assessment.risk_score = data["risk_score"]
+    assessment.signals = data["signals"]
+    assessment.concerns = data["concerns"]
+    assessment.recommended_action = data["recommended_action"]
+    assessment.assessed_at = datetime.utcnow()
+    if not existing:
+        db.add(assessment)
+    fellow.current_risk_score = data["risk_score"]
     await db.commit()
-    await db.refresh(new_assessment)
+    await db.refresh(assessment)
 
-    # Send Slack notification for high-risk fellows
-    if assessment["risk_level"] in ["at_risk", "critical"]:
-        # Get applicant for fellow name
-        applicant_result = await db.execute(select(Applicant).where(Applicant.id == fellow.applicant_id))
-        applicant = applicant_result.scalar_one_or_none()
+    if data["risk_level"] in ("at_risk", "critical") and fellow.applicant:
+        background_tasks.add_task(
+            slack_notifier.notify_high_risk_fellow,
+            fellow_id=str(fellow.id),
+            fellow_name=fellow.applicant.name,
+            role=fellow.role,
+            risk_level=data["risk_level"],
+            risk_score=float(data["risk_score"]),
+            concerns=[c.get("message", str(c)) if isinstance(c, dict) else str(c) for c in (data["concerns"] or [])],
+        )
+        await create_notification(
+            db,
+            type="risk_alert",
+            title=f"High Risk: {fellow.applicant.name}",
+            message=f"{fellow.applicant.name} ({fellow.role}) flagged as {data['risk_level']} with score {float(data['risk_score']):.2f}",
+            action_url="/risk",
+        )
 
-        if applicant:
-            background_tasks.add_task(
-                slack_notifier.notify_high_risk_fellow,
-                fellow_id=str(fellow.id),
-                fellow_name=applicant.name,
-                role=fellow.role,
-                risk_level=assessment["risk_level"],
-                risk_score=assessment["risk_score"],
-                concerns=assessment.get("concerns", [])
-            )
-            await create_notification(
-                db,
-                type="risk_alert",
-                title=f"High Risk: {applicant.name}",
-                message=f"{applicant.name} ({fellow.role}) flagged as {assessment['risk_level']} with score {assessment['risk_score']:.1f}",
-                action_url="/risk",
-            )
+    return {"assessment_id": str(assessment.id), "fellow_id": str(fellow.id), "week": week, **data}
 
-    return {
-        "assessment_id": str(new_assessment.id),
-        "fellow_id": str(fellow.id),
-        **assessment
-    }
 
 @router.post("/warning/draft")
 async def draft_warning(
     request: WarningDraftRequest,
     db: AsyncSession = Depends(get_db)
 ):
-    """Draft a warning message for a fellow using AI."""
-    # Get fellow
-    result = await db.execute(select(Fellow).where(Fellow.id == request.fellow_id))
-    fellow = result.scalar_one_or_none()
-    if not fellow:
-        raise HTTPException(status_code=404, detail="Fellow not found")
+    """Draft a warning for ops review. Nothing is sent until a person approves it."""
+    fellow = await _load_fellow(db, request.fellow_id)
 
-    # Get latest risk assessment
     result = await db.execute(
         select(RiskAssessment)
         .where(RiskAssessment.fellow_id == request.fellow_id)
@@ -164,7 +165,6 @@ async def draft_warning(
     if not risk_assessment:
         raise HTTPException(status_code=404, detail="No risk assessment found. Run risk assessment first.")
 
-    # Get recent check-ins
     result = await db.execute(
         select(CheckIn)
         .where(CheckIn.fellow_id == request.fellow_id)
@@ -173,18 +173,44 @@ async def draft_warning(
     )
     check_ins = list(result.scalars().all())
 
-    # Draft warning using AI
-    delivery_agent = DeliveryAgent(db)
-    warning_count = fellow.warnings_count or 0
-    draft = await delivery_agent.draft_warning(fellow, risk_assessment, check_ins, warning_count)
+    raw_concerns = risk_assessment.concerns or []
+    concerns = [c.get("message") or c.get("concern") or str(c) if isinstance(c, dict) else str(c) for c in raw_concerns]
+    if not concerns:
+        concerns = ["Performance concerns identified"]
 
-    # Create warning in draft state using correct model fields
+    warning_count = fellow.warnings_count or 0
+    level = "final" if warning_count >= 1 else "first"
+    weeks_remaining = max(0, 12 - _current_week(fellow))
+
+    draft = await DeliveryAgent().draft_warning(
+        fellow_id=fellow.id,
+        warning_level=level,
+        concerns=concerns,
+        evidence={
+            "risk_level": risk_assessment.risk_level,
+            "risk_score": float(risk_assessment.risk_score),
+            "signals": risk_assessment.signals,
+            "recent_check_ins": [
+                {"week": ci.week, "self_assessment": ci.self_assessment, "blockers": ci.blockers,
+                 "energy_level": ci.energy_level, "sentiment_score": float(ci.sentiment_score) if ci.sentiment_score is not None else None}
+                for ci in check_ins
+            ],
+        },
+        fellow_context={
+            "name": fellow.applicant.name if fellow.applicant else "Fellow",
+            "role": fellow.role,
+            "team_name": fellow.team.name if fellow.team else "Unassigned",
+            "warnings_count": warning_count,
+            "weeks_remaining": weeks_remaining,
+        },
+    )
+
     new_warning = Warning(
         fellow_id=fellow.id,
-        level="final" if warning_count >= 1 else "first",
-        concerns=risk_assessment.ai_concerns or ["Performance concerns identified"],
+        level=level,
+        concerns=concerns,
         requirements=draft.get("requirements", draft.get("required_actions", [])),
-        draft_message=draft.get("message", ""),
+        draft_message=draft.get("draft_message") or draft.get("message", ""),
     )
     db.add(new_warning)
     await db.commit()
@@ -195,7 +221,7 @@ async def draft_warning(
         "fellow_id": str(fellow.id),
         "draft": {
             "id": str(new_warning.id),
-            "message": draft.get("message", ""),
+            "message": draft.get("draft_message") or draft.get("message", ""),
             "tone": draft.get("tone", "firm_supportive"),
             "warning_number": warning_count + 1,
             "required_actions": draft.get("requirements", draft.get("required_actions", [])),

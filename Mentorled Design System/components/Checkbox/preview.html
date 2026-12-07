@@ -1,0 +1,16 @@
+<!-- @dsCard group="Forms" height=80 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Checkbox — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-row', style: { gap: 24 } },
+  h(M.Checkbox, { label: 'Available full-time for 12 weeks', defaultChecked: true }),
+  h(M.Checkbox, { label: 'Open to relocation' })));
+</script>
+</body>
+</html>

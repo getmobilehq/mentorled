@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
-import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { AnimatedIcon, Banner, Button, Dialog } from '@/components/mentorled';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -25,25 +25,18 @@ export function useToast() {
   return ctx;
 }
 
-const ICONS: Record<ToastType, React.ElementType> = {
-  success: CheckCircle,
-  error: XCircle,
-  warning: AlertTriangle,
-  info: Info,
+const TONE: Record<ToastType, 'success' | 'danger' | 'warning' | 'info'> = {
+  success: 'success',
+  error: 'danger',
+  warning: 'warning',
+  info: 'info',
 };
 
-const COLORS: Record<ToastType, string> = {
-  success: 'bg-green-50 border-green-300 text-green-800 dark:bg-green-900/30 dark:border-green-700 dark:text-green-300',
-  error: 'bg-red-50 border-red-300 text-red-800 dark:bg-red-900/30 dark:border-red-700 dark:text-red-300',
-  warning: 'bg-yellow-50 border-yellow-300 text-yellow-800 dark:bg-yellow-900/30 dark:border-yellow-700 dark:text-yellow-300',
-  info: 'bg-blue-50 border-blue-300 text-blue-800 dark:bg-blue-900/30 dark:border-blue-700 dark:text-blue-300',
-};
-
-const ICON_COLORS: Record<ToastType, string> = {
-  success: 'text-green-500',
-  error: 'text-red-500',
-  warning: 'text-yellow-500',
-  info: 'text-blue-500',
+const TITLE: Record<ToastType, string> = {
+  success: 'Done',
+  error: 'Something went wrong',
+  warning: 'Check this',
+  info: 'Note',
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -72,42 +65,37 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ toast: addToast, confirm: confirmFn }}>
       {children}
 
-      {/* Toast Stack */}
-      <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none">
-        {toasts.map(t => (
+      {/* Toast stack */}
+      <div className="app-toasts" aria-live="polite">
+        {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} onDismiss={() => removeToast(t.id)} />
         ))}
       </div>
 
-      {/* Confirm Dialog */}
-      {confirmState && (
-        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 max-w-sm w-full mx-4 p-6">
-            <div className="flex items-center gap-3 mb-3">
-              <AlertTriangle className="h-5 w-5 text-yellow-500 flex-shrink-0" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{confirmState.title}</h3>
-            </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">{confirmState.message}</p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setConfirmState(null)}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 dark:text-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  confirmState.onConfirm();
-                  setConfirmState(null);
-                }}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Confirm dialog */}
+      <Dialog
+        open={!!confirmState}
+        size="sm"
+        title={confirmState?.title || 'Confirm Action'}
+        onClose={() => setConfirmState(null)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmState(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                confirmState?.onConfirm();
+                setConfirmState(null);
+              }}
+            >
+              Confirm
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-gray-600 dark:text-gray-300">{confirmState?.message}</p>
+      </Dialog>
     </ToastContext.Provider>
   );
 }
@@ -118,17 +106,12 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     return () => clearTimeout(timer);
   }, [toast.duration, onDismiss]);
 
-  const Icon = ICONS[toast.type];
-
   return (
-    <div
-      className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg max-w-sm animate-in slide-in-from-right ${COLORS[toast.type]}`}
-    >
-      <Icon className={`h-5 w-5 flex-shrink-0 ${ICON_COLORS[toast.type]}`} />
-      <p className="text-sm font-medium flex-1">{toast.message}</p>
-      <button onClick={onDismiss} className="flex-shrink-0 hover:opacity-70">
-        <X className="h-4 w-4" />
-      </button>
-    </div>
+    <Banner tone={TONE[toast.type]} title={TITLE[toast.type]} onClose={onDismiss}>
+      <span className="inline-flex items-center gap-2">
+        {toast.type === 'success' ? <AnimatedIcon name="check" size={16} /> : null}
+        {toast.message}
+      </span>
+    </Banner>
   );
 }

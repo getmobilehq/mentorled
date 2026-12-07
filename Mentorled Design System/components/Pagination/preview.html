@@ -1,0 +1,14 @@
+<!-- @dsCard group="Data" height=80 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pagination — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+function Demo() { var s = React.useState(2); return h('div', { className: 'ml-pv' }, h('div', { className: 'ml-section' }, h(M.Pagination, { page: s[0], pageCount: 55, onChange: s[1], summary: ((s[0] - 1) * 10 + 1) + '–' + s[0] * 10 + ' of 550' }))); } mount(h(Demo));
+</script>
+</body>
+</html>

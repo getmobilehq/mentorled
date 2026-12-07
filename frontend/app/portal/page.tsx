@@ -1,45 +1,61 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge, getStatusBadgeVariant } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageSkeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { fellowsAPI, sprintsAPI, meetingsAPI, attendanceAPI, checkInsAPI, cohortsAPI, teamsAPI, peerFeedbackAPI, certificatesAPI } from '@/lib/api';
-import {
-  Home,
-  Target,
-  Calendar,
-  CheckCircle,
-  AlertTriangle,
-  Clock,
-  Video,
-  Activity,
-  Send,
-  Shield,
-  TrendingUp,
-  FileText,
-  Github,
-  Link2,
-  ExternalLink,
-  Zap,
-  Award,
-  MessageSquare,
-  Star,
-  Download,
-} from 'lucide-react';
 import type { Fellow, Sprint, SprintObjective, Meeting, Attendance, CheckIn, Cohort, Team } from '@/types';
+import { day, trackLabel, words } from '@/lib/labels';
+import {
+  Agenda,
+  AnimatedIcon,
+  Badge,
+  Button,
+  Checkbox,
+  DataTable,
+  Delta,
+  EmptyState,
+  Icon,
+  Metric,
+  PageHeader,
+  ProgressBar,
+  ScoreBar,
+  Section,
+  Select,
+  SprintHeader,
+  StatusBadge,
+  SubmissionLink,
+  TextField,
+  WeekReport,
+  WeekTrack,
+} from '@/components/mentorled';
 
-// Evidence type icons
-const EVIDENCE_ICONS: Record<string, React.ElementType> = {
-  github: Github,
-  document: FileText,
-  deployment: ExternalLink,
-  video: Video,
-  figma: Link2,
-};
+type Tone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
+
+const OBJECTIVE_TONE: Record<string, Tone> = { done: 'success', in_progress: 'info', not_done: 'danger' };
+const ATTENDANCE_TONE: Record<string, Tone> = { present: 'success', late: 'warning', very_late: 'warning', absent: 'danger', approved_absence: 'neutral' };
+const SELF_ASSESSMENT = [
+  { value: 'on_track', label: 'On track' },
+  { value: 'slightly_behind', label: 'Slightly behind' },
+  { value: 'behind', label: 'Behind' },
+  { value: 'significantly_behind', label: 'Significantly behind' },
+];
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const shortDay = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+function Textarea({ label, rows = 2, ...rest }: { label: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = React.useId();
+  return (
+    <div className="ml-field">
+      <label className="ml-field__label" htmlFor={id}>{label}</label>
+      <textarea id={id} rows={rows} className="ml-input" {...rest} />
+    </div>
+  );
+}
 
 export default function PortalPage() {
   const { toast } = useToast();
@@ -76,12 +92,14 @@ export default function PortalPage() {
     collaboration_rating: 8,
     energy_level: 7,
   });
+  const [checkInSaved, setCheckInSaved] = useState(0);
 
   // Peer feedback
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [receivedFeedback, setReceivedFeedback] = useState<any[]>([]);
   const [feedbackSummary, setFeedbackSummary] = useState<any>(null);
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackSaved, setFeedbackSaved] = useState(0);
   const [feedbackForm, setFeedbackForm] = useState({
     receiver_id: '',
     strengths: '',
@@ -172,11 +190,13 @@ export default function PortalPage() {
     return { current: Math.max(1, Math.min(elapsed, total)), total };
   }, [cohort, currentWeek]);
 
+  const scoreMap: Record<string, number> = { present: 1.0, late: 0.8, very_late: 0.5, absent: 0.0, approved_absence: 0.7 };
+
   const attendanceScore = useMemo(() => {
     if (attendance.length === 0) return null;
-    const scoreMap: Record<string, number> = { present: 1.0, late: 0.8, very_late: 0.5, absent: 0.0, approved_absence: 0.7 };
     const total = attendance.reduce((sum, a) => sum + (scoreMap[a.status] ?? 0.5), 0);
     return total / attendance.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attendance]);
 
   const attendanceDetail = useMemo(() => {
@@ -221,9 +241,9 @@ export default function PortalPage() {
     if (deliveryRate) scores.push(deliveryRate.pct);
     if (checkInCompletion) scores.push(checkInCompletion.pct);
     const avg = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 100;
-    if (avg >= 70) return { label: 'On Track', color: 'text-green-600', bg: 'bg-green-100', ring: 'ring-green-200' };
-    if (avg >= 50) return { label: 'Monitor', color: 'text-yellow-600', bg: 'bg-yellow-100', ring: 'ring-yellow-200' };
-    return { label: 'At Risk', color: 'text-red-600', bg: 'bg-red-100', ring: 'ring-red-200' };
+    if (avg >= 70) return { status: 'on_track', label: 'On track' };
+    if (avg >= 50) return { status: 'watch', label: 'Watch' };
+    return { status: 'at_risk', label: 'At risk' };
   }, [attendanceScore, deliveryRate, checkInCompletion]);
 
   // Objectives assigned to this fellow that are done but missing evidence
@@ -234,7 +254,48 @@ export default function PortalPage() {
     );
   }, [objectives, fellow]);
 
-  const hasActions = !hasCheckedInThisWeek || pendingEvidence.length > 0;
+  // Attendance per programme week (needs the cohort start date)
+  const weeklyAttendance = useMemo(() => {
+    const byWeek: Record<number, number[]> = {};
+    if (!cohort) return byWeek;
+    const start = new Date(cohort.start_date).getTime();
+    attendance.forEach(a => {
+      if (!a.scheduled_at) return;
+      const w = Math.floor((new Date(a.scheduled_at).getTime() - start) / (7 * 86400000)) + 1;
+      if (w < 1) return;
+      (byWeek[w] = byWeek[w] || []).push(scoreMap[a.status] ?? 0.5);
+    });
+    return byWeek;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attendance, cohort]);
+
+  const weekPct = (w: number) => {
+    const list = weeklyAttendance[w];
+    return list && list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 100) : null;
+  };
+
+  const weeks = useMemo(() => {
+    const checkedWeeks = new Set(checkIns.map(c => c.week));
+    return Array.from({ length: programWeeks.total }, (_, i) => {
+      const n = i + 1;
+      if (n > programWeeks.current) return {};
+      const v = weekPct(n);
+      const flag = n < programWeeks.current && !checkedWeeks.has(n) ? 'no check-in' : undefined;
+      return { value: v ?? undefined, flag };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [programWeeks, weeklyAttendance, checkIns]);
+
+  const thisWeekAttendance = weekPct(programWeeks.current);
+  const lastWeekAttendance = programWeeks.current > 1 ? weekPct(programWeeks.current - 1) : null;
+
+  const sortedCheckIns = useMemo(() => [...checkIns].sort((a, b) => b.week - a.week), [checkIns]);
+  const latestCheckIn = sortedCheckIns[0];
+  const previousCheckIn = sortedCheckIns[1];
+
+  const todayKey = isoDay(new Date());
+  const todaysMeetings = upcomingMeetings.filter(m => isoDay(new Date(m.scheduled_at)) === todayKey);
+  const laterMeetings = upcomingMeetings.filter(m => isoDay(new Date(m.scheduled_at)) !== todayKey).slice(0, 6);
 
   // --- Handlers ---
 
@@ -276,6 +337,7 @@ export default function PortalPage() {
       });
       const res = await checkInsAPI.getFellowCheckIns(fellow.id);
       setCheckIns(res.data);
+      setCheckInSaved(n => n + 1);
       toast('Check-in submitted successfully.', 'success');
     } catch (err: any) {
       toast(err.response?.data?.detail || 'Failed to submit check-in.', 'error');
@@ -306,6 +368,7 @@ export default function PortalPage() {
         collaboration_rating: 8, communication_rating: 8,
         technical_rating: 8, overall_rating: 8, anonymous: true,
       });
+      setFeedbackSaved(n => n + 1);
       toast('Peer feedback submitted.', 'success');
     } catch (err: any) {
       toast(err.response?.data?.detail || 'Failed to submit feedback.', 'error');
@@ -334,20 +397,12 @@ export default function PortalPage() {
     }
   };
 
-  const getBarColor = (pct: number) => {
-    if (pct >= 70) return 'bg-green-500';
-    if (pct >= 50) return 'bg-yellow-500';
-    return 'bg-red-500';
-  };
-
   // --- Render ---
 
   if (loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center h-full">
-          <div className="text-gray-500">Loading your portal...</div>
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }
@@ -355,766 +410,624 @@ export default function PortalPage() {
   if (error || !fellow) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center h-full">
-          <Card className="max-w-md">
-            <div className="text-center py-8">
-              <AlertTriangle className="mx-auto h-12 w-12 text-yellow-500 mb-4" />
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">Portal Unavailable</h2>
-              <p className="text-sm text-gray-600">{error || 'No fellow profile found.'}</p>
-            </div>
-          </Card>
-        </div>
+        <PageHeader title="Your Portal" />
+        <Section>
+          <EmptyState icon="alert" title="Portal unavailable">
+            {error || 'No fellow profile found.'}
+          </EmptyState>
+        </Section>
       </AppLayout>
     );
   }
 
+  const meetingItem = (meeting: Meeting, withDay: boolean) => {
+    const scheduledAt = new Date(meeting.scheduled_at);
+    const isUnlocked = meeting.status === 'unlocked' || meeting.status === 'active';
+    const isLive = meeting.status === 'active';
+    const daysUntil = Math.ceil((scheduledAt.getTime() - Date.now()) / 86400000);
+    const meta = [
+      withDay ? shortDay(scheduledAt) : null,
+      `${meeting.duration_minutes} min`,
+      !isUnlocked && daysUntil > 0 ? `Unlocks in ${daysUntil} day${daysUntil !== 1 ? 's' : ''}` : null,
+    ].filter(Boolean).join(' · ');
+    return {
+      time: time(scheduledAt),
+      title: words(meeting.meeting_type),
+      meta: (
+        <span className="ml-cell-row">
+          {isLive ? <Badge tone="danger" dot>Live</Badge> : null}
+          <span>{meta}</span>
+        </span>
+      ),
+      tone: (isLive ? 'danger' : isUnlocked ? 'info' : 'neutral') as Tone,
+      action: isUnlocked ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          iconLeft="play"
+          onClick={() => handleJoinMeeting(meeting.id)}
+          disabled={joiningMeeting === meeting.id}
+          loading={joiningMeeting === meeting.id}
+        >
+          Join
+        </Button>
+      ) : undefined,
+    };
+  };
+
+  const attendanceCounts = {
+    total: attendance.length,
+    present: attendance.filter(a => a.status === 'present').length,
+    late: attendance.filter(a => a.status === 'late' || a.status === 'very_late').length,
+    absent: attendance.filter(a => a.status === 'absent').length,
+  };
+
+  const attendanceDelta =
+    thisWeekAttendance != null && lastWeekAttendance != null ? (
+      <Delta
+        value={`${thisWeekAttendance - lastWeekAttendance >= 0 ? '+' : ''}${thisWeekAttendance - lastWeekAttendance}`}
+        dir={thisWeekAttendance === lastWeekAttendance ? 'flat' : thisWeekAttendance > lastWeekAttendance ? 'up' : 'down'}
+        label={`against week ${programWeeks.current - 1}`}
+      />
+    ) : undefined;
+
+  const energyDelta =
+    latestCheckIn?.energy_level != null && previousCheckIn?.energy_level != null
+      ? `${latestCheckIn.energy_level - previousCheckIn.energy_level >= 0 ? '+' : ''}${latestCheckIn.energy_level - previousCheckIn.energy_level}`
+      : undefined;
+
+  const isGraduate = fellow.status === 'graduated' || fellow.status === 'graduated_distinction';
+
+  const teammateIds = objectives
+    .filter(o => o.owner_fellow_id && o.owner_fellow_id !== fellow?.id)
+    .reduce((acc: string[], o) => (acc.includes(o.owner_fellow_id!) ? acc : [...acc, o.owner_fellow_id!]), []);
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header with Context */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Welcome, {fellow.name}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
-              <span className="capitalize">{fellow.role.replace('_', ' ')} Fellow</span>
-              {team && (
-                <>
-                  <span className="text-gray-300">·</span>
-                  <span>{team.name}</span>
-                </>
+      <PageHeader
+        title={`Week ${programWeeks.current} of ${programWeeks.total}`}
+        description={`Welcome, ${fellow.name}. ${activeSprint?.goal ? `This sprint: ${activeSprint.goal}` : 'Here is where you are this week.'}`}
+        meta={
+          <>
+            <StatusBadge status={overallStatus.status} label={overallStatus.label} />
+            <span>
+              {[`${trackLabel(fellow.role)} fellow`, cohort?.name, team?.name, activeSprint ? `Sprint ${activeSprint.sprint_number}` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </>
+        }
+        actions={
+          !hasCheckedInThisWeek ? (
+            <Button variant="primary" iconLeft="activity" onClick={() => setCheckInModalOpen(true)}>
+              Submit Week {currentWeek} Check-in
+            </Button>
+          ) : (
+            <span className="ml-cell-row">
+              {checkInSaved ? <AnimatedIcon key={checkInSaved} name="check" size={18} label="Check-in saved" /> : null}
+              <StatusBadge status="submitted" label={`Week ${currentWeek} submitted`} />
+            </span>
+          )
+        }
+      />
+
+      {/* Where you are in the programme */}
+      <Section
+        title={`Your ${programWeeks.total} weeks`}
+        description={cohort ? 'Your attendance in each week. A flagged week is missing a check-in.' : 'Week-by-week attendance appears once your cohort dates are set.'}
+      >
+        <WeekTrack weeks={weeks} current={programWeeks.current} />
+      </Section>
+
+      {/* This week's numbers */}
+      <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+        <Metric
+          label="Attendance"
+          value={attendanceScore !== null ? Math.round(attendanceScore * 100) : '–'}
+          unit={attendanceScore !== null ? '%' : undefined}
+          delta={attendanceDelta}
+          note={`${attendanceDetail.onTime} of ${attendanceDetail.total} meetings on time`}
+        >
+          {attendanceScore !== null ? <ProgressBar value={attendanceScore * 100} size="sm" name="Attendance score" /> : null}
+        </Metric>
+        <Metric
+          label="Sprint delivery"
+          value={deliveryRate ? deliveryRate.pct : '–'}
+          unit={deliveryRate ? '%' : undefined}
+          note={deliveryRate ? `${deliveryRate.completed} of ${deliveryRate.total} objectives completed` : 'No objectives yet'}
+        >
+          {deliveryRate ? <ProgressBar value={deliveryRate.pct} size="sm" name="Sprint delivery" /> : null}
+        </Metric>
+        <Metric
+          label="Check-ins"
+          value={`${checkInCompletion.submitted} of ${checkInCompletion.expected}`}
+          note={
+            checkInCompletion.pct >= 100
+              ? 'All submitted on time'
+              : `${checkInCompletion.expected - checkInCompletion.submitted} check-in${checkInCompletion.expected - checkInCompletion.submitted !== 1 ? 's' : ''} behind`
+          }
+        />
+        {activeSprint && teamProgress ? (
+          <Metric
+            label={`Sprint ${activeSprint.sprint_number}`}
+            value={`${teamProgress.done} of ${teamProgress.total}`}
+            note={sprintDaysRemaining === 0 ? 'Ends today' : `${sprintDaysRemaining} day${sprintDaysRemaining !== 1 ? 's' : ''} left`}
+          >
+            <ProgressBar value={teamProgress.pct} size="sm" name="Team progress" />
+          </Metric>
+        ) : null}
+      </div>
+
+      {/* Today and what is due */}
+      <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+        <Section
+          title="Today"
+          description={new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+        >
+          <Agenda items={todaysMeetings.map(m => meetingItem(m, false))} empty="No meetings today." />
+        </Section>
+        <Section title="Due this week" description="What needs you before the week closes" flush>
+          {!hasCheckedInThisWeek || pendingEvidence.length > 0 ? (
+            <div className="ml-todo">
+              {!hasCheckedInThisWeek && (
+                <div className="ml-todo__row">
+                  <b>
+                    <Icon name="activity" size={18} />
+                  </b>
+                  <span>Your week {currentWeek} check-in is due</span>
+                  <Button size="sm" variant="secondary" onClick={() => setCheckInModalOpen(true)}>
+                    Start Check-in
+                  </Button>
+                </div>
               )}
-              <span className="text-gray-300">·</span>
-              <span>Week {programWeeks.current} of {programWeeks.total}</span>
-              {activeSprint && (
-                <>
-                  <span className="text-gray-300">·</span>
-                  <span>Sprint {activeSprint.sprint_number}</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-3">
-            {!hasCheckedInThisWeek && (
-              <Button variant="primary" onClick={() => setCheckInModalOpen(true)}>
-                <Send className="mr-2 h-4 w-4" />
-                Submit Week {currentWeek} Check-in
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Performance Card */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Your Performance</CardTitle>
-              <div className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${overallStatus.bg} ${overallStatus.color} ring-1 ${overallStatus.ring}`}>
-                <div className={`h-2 w-2 rounded-full ${overallStatus.color === 'text-green-600' ? 'bg-green-500' : overallStatus.color === 'text-yellow-600' ? 'bg-yellow-500' : 'bg-red-500'}`} />
-                {overallStatus.label}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {/* Attendance */}
-              <div className="flex items-center gap-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-100 flex-shrink-0">
-                  <Activity className="h-4 w-4 text-purple-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-700">Attendance Score</span>
-                    <span className="text-sm font-bold text-gray-900">
-                      {attendanceScore !== null ? `${(attendanceScore * 100).toFixed(0)}%` : '-'}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all ${attendanceScore !== null ? getBarColor(attendanceScore * 100) : 'bg-gray-300'}`}
-                      style={{ width: `${attendanceScore !== null ? Math.min(attendanceScore * 100, 100) : 0}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {attendanceDetail.onTime}/{attendanceDetail.total} meetings on time
-                  </p>
-                </div>
-              </div>
-
-              {/* Sprint Delivery */}
-              <div className="flex items-center gap-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 flex-shrink-0">
-                  <Target className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-700">Sprint Delivery</span>
-                    <span className="text-sm font-bold text-gray-900">
-                      {deliveryRate ? `${deliveryRate.pct}%` : '-'}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all ${deliveryRate ? getBarColor(deliveryRate.pct) : 'bg-gray-300'}`}
-                      style={{ width: `${deliveryRate ? Math.min(deliveryRate.pct, 100) : 0}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {deliveryRate ? `${deliveryRate.completed}/${deliveryRate.total} objectives completed` : 'No objectives yet'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Check-ins */}
-              <div className="flex items-center gap-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-100 flex-shrink-0">
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-medium text-gray-700">Check-ins</span>
-                    <span className="text-sm font-bold text-gray-900">
-                      {checkInCompletion.submitted}/{checkInCompletion.expected}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all ${getBarColor(checkInCompletion.pct)}`}
-                      style={{ width: `${Math.min(checkInCompletion.pct, 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {checkInCompletion.pct >= 100 ? 'All submitted on time' : `${checkInCompletion.expected - checkInCompletion.submitted} check-in(s) behind`}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Action Required */}
-        {hasActions && (
-          <Card className="border-yellow-200 bg-yellow-50/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-yellow-800">
-                <Zap className="h-5 w-5" />
-                Action Required
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {!hasCheckedInThisWeek && (
-                  <div className="flex items-center justify-between rounded-lg border border-yellow-200 bg-white p-3">
-                    <div className="flex items-center gap-3">
-                      <Send className="h-4 w-4 text-yellow-600" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">Week {currentWeek} Check-in due</p>
-                        <p className="text-xs text-gray-500">Submit your weekly check-in</p>
-                      </div>
-                    </div>
-                    <Button size="sm" variant="primary" onClick={() => setCheckInModalOpen(true)}>
-                      Start Check-in
-                    </Button>
-                  </div>
-                )}
-                {pendingEvidence.map(obj => (
-                  <div key={obj.id} className="flex items-center justify-between rounded-lg border border-yellow-200 bg-white p-3">
-                    <div className="flex items-center gap-3">
-                      <FileText className="h-4 w-4 text-yellow-600" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">Submit evidence</p>
-                        <p className="text-xs text-gray-500 line-clamp-1">{obj.description}</p>
-                      </div>
-                    </div>
-                    <Badge variant="warning">Evidence needed</Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Milestones */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Milestone Progress</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-4 gap-4">
-              {[
-                { label: 'Milestone 1', value: fellow.milestone_1_score, pct: true },
-                { label: 'Milestone 2', value: fellow.milestone_2_score, pct: true },
-                { label: 'Milestone 3', value: fellow.milestone_3_score, pct: true },
-                { label: 'Final Score', value: fellow.final_score, pct: false },
-              ].map(({ label, value, pct }) => (
-                <div key={label} className="rounded-lg bg-gray-50 p-4 text-center">
-                  <p className="text-sm text-gray-600 mb-1">{label}</p>
-                  <p className={`text-2xl font-bold ${value != null ? (pct ? (value >= 70 ? 'text-green-600' : 'text-yellow-600') : (value >= 2.5 ? 'text-green-600' : 'text-red-600')) : 'text-gray-300'}`}>
-                    {value != null ? (pct ? `${value}%` : value.toFixed(1)) : '-'}
-                  </p>
-                  {value != null && pct && (
-                    <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                      <div
-                        className={`h-2 rounded-full ${value >= 70 ? 'bg-green-500' : value >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
-                        style={{ width: `${Math.min(value, 100)}%` }}
-                      />
-                    </div>
-                  )}
+              {pendingEvidence.map(obj => (
+                <div className="ml-todo__row" key={obj.id}>
+                  <b>
+                    <Icon name="file" size={18} />
+                  </b>
+                  <span>Add evidence for: {obj.description}</span>
+                  <Badge tone="warning" dot>Evidence needed</Badge>
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
+          ) : (
+            <EmptyState icon="check-circle" title="Nothing is due">
+              Your check-in is in and every objective you finished has evidence.
+            </EmptyState>
+          )}
+        </Section>
+      </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Current Sprint */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>
-                  {activeSprint ? `Sprint ${activeSprint.sprint_number}` : 'Current Sprint'}
-                </CardTitle>
-                {sprintDaysRemaining !== null && (
-                  <Badge variant={sprintDaysRemaining > 5 ? 'success' : sprintDaysRemaining > 1 ? 'warning' : 'danger'}>
-                    {sprintDaysRemaining === 0 ? 'Ends today' : `${sprintDaysRemaining} day${sprintDaysRemaining !== 1 ? 's' : ''} left`}
-                  </Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {activeSprint ? (
-                <div className="space-y-4">
-                  {activeSprint.goal && (
-                    <div className="rounded-lg bg-blue-50 p-3 border border-blue-200">
-                      <p className="text-sm font-medium text-blue-900">Sprint Goal</p>
-                      <p className="text-sm text-blue-700 mt-1">{activeSprint.goal}</p>
-                    </div>
-                  )}
-                  <div className="text-sm text-gray-600">
-                    <span>{new Date(activeSprint.start_date).toLocaleDateString()}</span>
-                    <span className="mx-2">&mdash;</span>
-                    <span>{new Date(activeSprint.end_date).toLocaleDateString()}</span>
-                  </div>
-
-                  {/* Team Progress */}
-                  {teamProgress && (
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-medium text-gray-700">
-                          Team Progress: {teamProgress.done}/{teamProgress.total} objectives ({teamProgress.pct}%)
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div
-                          className={`h-2 rounded-full ${getBarColor(teamProgress.pct)}`}
-                          style={{ width: `${Math.min(teamProgress.pct, 100)}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Objectives */}
-                  <div>
-                    <p className="text-sm font-medium text-gray-700 mb-2">Objectives ({objectives.length})</p>
-                    {objectives.length === 0 ? (
-                      <p className="text-sm text-gray-400">No objectives set yet.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {objectives.map(obj => {
-                          const isOwner = fellow && obj.owner_fellow_id === fellow.id;
-                          const EvidenceIcon = obj.evidence_type ? EVIDENCE_ICONS[obj.evidence_type] || Link2 : null;
-                          return (
-                            <div
-                              key={obj.id}
-                              className={`flex items-start gap-2 rounded border p-2 ${isOwner ? 'border-green-200 bg-green-50/50' : ''}`}
-                            >
-                              <div className={`mt-0.5 h-4 w-4 rounded-full flex-shrink-0 ${
-                                obj.status === 'done' ? 'bg-green-500' :
-                                obj.status === 'in_progress' ? 'bg-blue-500' :
-                                obj.status === 'not_done' ? 'bg-red-500' : 'bg-gray-300'
-                              }`} />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm">{obj.description}</p>
-                                <div className="flex flex-wrap items-center gap-2 mt-1">
-                                  <Badge variant="secondary">{obj.status.replace('_', ' ')}</Badge>
-                                  {isOwner && <Badge variant="info">You</Badge>}
-                                  {obj.owner_role && !isOwner && (
-                                    <span className="text-xs text-gray-400 capitalize">{obj.owner_role.replace('_', ' ')}</span>
-                                  )}
-                                  {obj.evidence_url && EvidenceIcon && (
-                                    <a
-                                      href={obj.evidence_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800"
-                                      onClick={e => e.stopPropagation()}
-                                    >
-                                      <EvidenceIcon className="h-3 w-3" />
-                                      Evidence
-                                    </a>
-                                  )}
-                                  {isOwner && obj.status === 'done' && !obj.evidence_url && (
-                                    <span className="text-xs text-yellow-600 font-medium">Evidence needed</span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
+      {/* Sprint and coming up */}
+      <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+        <Section
+          title={activeSprint ? `Sprint ${activeSprint.sprint_number}` : 'Current sprint'}
+          description={activeSprint ? `${day(activeSprint.start_date)} to ${day(activeSprint.end_date)}` : undefined}
+          action={
+            sprintDaysRemaining !== null ? (
+              <Badge tone={sprintDaysRemaining > 5 ? 'success' : sprintDaysRemaining > 1 ? 'warning' : 'danger'} dot>
+                {sprintDaysRemaining === 0 ? 'Ends today' : `${sprintDaysRemaining} day${sprintDaysRemaining !== 1 ? 's' : ''} left`}
+              </Badge>
+            ) : undefined
+          }
+        >
+          {activeSprint ? (
+            <div className="ml-stack" style={{ gap: 16 }}>
+              {activeSprint.goal || teamProgress ? (
+                <SprintHeader
+                  kicker="Sprint goal"
+                  title={activeSprint.goal || `Sprint ${activeSprint.sprint_number}`}
+                  progress={teamProgress ? teamProgress.pct : undefined}
+                  progressLabel={teamProgress ? `${teamProgress.done} / ${teamProgress.total} objectives` : undefined}
+                />
+              ) : null}
+              {objectives.length === 0 ? (
+                <p className="text-sm text-fg3">No objectives set yet.</p>
               ) : (
-                <p className="text-sm text-gray-400">No active sprint.</p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Upcoming Meetings */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Upcoming Meetings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {upcomingMeetings.length === 0 ? (
-                <p className="text-sm text-gray-400">No upcoming meetings this week.</p>
-              ) : (
-                <div className="space-y-3">
-                  {upcomingMeetings.slice(0, 6).map(meeting => {
-                    const scheduledAt = new Date(meeting.scheduled_at);
-                    const isUnlocked = meeting.status === 'unlocked' || meeting.status === 'active';
-                    const isLive = meeting.status === 'active';
-                    const daysUntil = Math.ceil((scheduledAt.getTime() - Date.now()) / 86400000);
+                <ul className="divide-y divide-line">
+                  {objectives.map(obj => {
+                    const isOwner = fellow && obj.owner_fellow_id === fellow.id;
                     return (
-                      <div key={meeting.id} className="flex items-center justify-between rounded-lg border p-3">
-                        <div className="flex items-center gap-3">
-                          <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                            isLive ? 'bg-red-100' : isUnlocked ? 'bg-green-100' : 'bg-gray-100'
-                          }`}>
-                            {isLive ? (
-                              <div className="relative">
-                                <Video className="h-4 w-4 text-red-600" />
-                                <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                              </div>
-                            ) : isUnlocked ? (
-                              <Video className="h-4 w-4 text-green-600" />
-                            ) : (
-                              <Clock className="h-4 w-4 text-gray-400" />
-                            )}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="text-sm font-medium capitalize">{meeting.meeting_type.replace('_', ' ')}</p>
-                              {isLive && <Badge variant="danger">LIVE</Badge>}
-                            </div>
-                            <p className="text-xs text-gray-500">
-                              {scheduledAt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                              {' '}at{' '}
-                              {scheduledAt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                              {!isUnlocked && daysUntil > 0 && (
-                                <span className="ml-2 text-gray-400">
-                                  · Unlocks in {daysUntil} day{daysUntil !== 1 ? 's' : ''}
-                                </span>
-                              )}
-                            </p>
-                          </div>
+                      <li key={obj.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+                        <p className="text-sm text-fg1">{obj.description}</p>
+                        <div className="ml-cell-row" style={{ flexWrap: 'wrap' }}>
+                          <Badge tone={OBJECTIVE_TONE[obj.status] || 'neutral'} dot>{words(obj.status)}</Badge>
+                          {isOwner && <Badge>You</Badge>}
+                          {obj.owner_role && !isOwner && <span className="text-xs text-fg3">{trackLabel(obj.owner_role)}</span>}
+                          {isOwner && obj.status === 'done' && !obj.evidence_url && (
+                            <Badge tone="warning" dot>Evidence needed</Badge>
+                          )}
                         </div>
-                        {isUnlocked && (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => handleJoinMeeting(meeting.id)}
-                            disabled={joiningMeeting === meeting.id}
-                          >
-                            {joiningMeeting === meeting.id ? 'Joining...' : 'Join'}
-                          </Button>
-                        )}
-                      </div>
+                        {obj.evidence_url && <SubmissionLink url={obj.evidence_url} compact />}
+                      </li>
                     );
                   })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Check-ins */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Check-in History</CardTitle>
-              {!hasCheckedInThisWeek && (
-                <Button size="sm" variant="primary" onClick={() => setCheckInModalOpen(true)}>
-                  <Send className="mr-1 h-3 w-3" /> Submit Check-in
-                </Button>
-              )}
-              {hasCheckedInThisWeek && (
-                <Badge variant="success">Week {currentWeek} submitted</Badge>
+                </ul>
               )}
             </div>
-          </CardHeader>
-          <CardContent>
-            {checkIns.length === 0 ? (
-              <p className="text-sm text-gray-400">No check-ins submitted yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {checkIns.slice(0, 6).map(checkIn => (
-                  <div key={checkIn.id} className="rounded-lg border p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <Badge variant="secondary">Week {checkIn.week}</Badge>
-                      <span className="text-xs text-gray-500">{new Date(checkIn.submitted_at).toLocaleDateString()}</span>
-                    </div>
-                    <div className="flex gap-4 text-sm text-gray-600">
-                      {checkIn.energy_level !== undefined && <span>Energy: {checkIn.energy_level}/10</span>}
-                      {checkIn.sentiment_score != null && <span>Sentiment: {checkIn.sentiment_score.toFixed(2)}</span>}
-                      {checkIn.self_assessment && <span className="capitalize">Self: {checkIn.self_assessment}</span>}
-                    </div>
-                    {checkIn.accomplishments && (
-                      <p className="text-sm text-gray-500 mt-1 line-clamp-2">{checkIn.accomplishments}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          ) : (
+            <EmptyState icon="repeat" title="No active sprint">
+              Your sprint appears here once your team has been assigned one.
+            </EmptyState>
+          )}
+        </Section>
 
-        {/* Attendance History */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Attendance Record</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {attendance.length === 0 ? (
-              <p className="text-sm text-gray-400">No attendance records yet.</p>
-            ) : (
-              <div>
-                {/* Summary */}
-                {(() => {
-                  const total = attendance.length;
-                  const present = attendance.filter(a => a.status === 'present').length;
-                  const late = attendance.filter(a => a.status === 'late' || a.status === 'very_late').length;
-                  const absent = attendance.filter(a => a.status === 'absent').length;
-                  return (
-                    <div className="grid grid-cols-4 gap-3 mb-4">
-                      <div className="rounded-lg bg-gray-50 p-3 text-center">
-                        <p className="text-xs text-gray-500">Total</p>
-                        <p className="text-xl font-bold text-gray-900">{total}</p>
-                      </div>
-                      <div className="rounded-lg bg-green-50 p-3 text-center">
-                        <p className="text-xs text-green-700">Present</p>
-                        <p className="text-xl font-bold text-green-600">{present}</p>
-                      </div>
-                      <div className="rounded-lg bg-yellow-50 p-3 text-center">
-                        <p className="text-xs text-yellow-700">Late</p>
-                        <p className="text-xl font-bold text-yellow-600">{late}</p>
-                      </div>
-                      <div className="rounded-lg bg-red-50 p-3 text-center">
-                        <p className="text-xs text-red-700">Absent</p>
-                        <p className="text-xl font-bold text-red-600">{absent}</p>
-                      </div>
-                    </div>
-                  );
-                })()}
+        <Section title="Coming up" description="Team meetings in the next seven days">
+          <Agenda items={laterMeetings.map(m => meetingItem(m, true))} empty="No upcoming meetings this week." />
+        </Section>
+      </div>
 
-                {/* Recent Records */}
-                <div className="space-y-1 max-h-48 overflow-y-auto">
-                  {attendance.slice(0, 12).map(att => (
-                    <div key={att.id} className="flex items-center justify-between rounded border px-3 py-1.5 text-sm">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-3 w-3 text-gray-400" />
-                        <span className="text-gray-600 capitalize">{att.meeting_type?.replace('_', ' ') || 'Meeting'}</span>
-                        {att.scheduled_at && (
-                          <span className="text-xs text-gray-400">{new Date(att.scheduled_at).toLocaleDateString()}</span>
-                        )}
-                      </div>
-                      <Badge
-                        variant={
-                          att.status === 'present' ? 'success' :
-                          att.status === 'late' || att.status === 'very_late' ? 'warning' :
-                          att.status === 'absent' ? 'danger' : 'default'
-                        }
-                      >
-                        {att.status.replace('_', ' ')}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      {/* Latest week report and milestones */}
+      <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+        {latestCheckIn ? (
+          <WeekReport
+            week={latestCheckIn.week}
+            range={`submitted ${day(latestCheckIn.submitted_at)}`}
+            status={latestCheckIn.analyzed_at ? 'reviewed' : 'submitted'}
+            summary={latestCheckIn.accomplishments || undefined}
+            stats={[
+              ...(latestCheckIn.energy_level !== undefined
+                ? [{ label: 'Energy', value: `${latestCheckIn.energy_level} / 10`, delta: energyDelta }]
+                : []),
+              ...(latestCheckIn.collaboration_rating != null
+                ? [{ label: 'Collaboration', value: `${latestCheckIn.collaboration_rating} / 10` }]
+                : []),
+              ...(latestCheckIn.self_assessment ? [{ label: 'Self assessment', value: words(latestCheckIn.self_assessment) }] : []),
+              ...(latestCheckIn.sentiment_score != null ? [{ label: 'Sentiment', value: latestCheckIn.sentiment_score.toFixed(2) }] : []),
+            ]}
+          >
+            {latestCheckIn.next_focus ? (
+              <p className="text-sm text-fg2">
+                <b className="text-fg1">Next focus:</b> {latestCheckIn.next_focus}
+              </p>
+            ) : null}
+          </WeekReport>
+        ) : (
+          <Section title="Latest week">
+            <EmptyState icon="activity" title="No check-ins yet">
+              Your first weekly report appears here after you submit a check-in.
+            </EmptyState>
+          </Section>
+        )}
 
-        {/* Peer Feedback */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2">
-                <MessageSquare className="h-5 w-5 text-indigo-600" />
-                Peer Feedback
-              </CardTitle>
-              <Button size="sm" variant="primary" onClick={() => setFeedbackModalOpen(true)}>
-                Give Feedback
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {/* Summary */}
-            {feedbackSummary && feedbackSummary.total_received > 0 ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-4 gap-3">
-                  {[
-                    { label: 'Collaboration', value: feedbackSummary.avg_collaboration },
-                    { label: 'Communication', value: feedbackSummary.avg_communication },
-                    { label: 'Technical', value: feedbackSummary.avg_technical },
-                    { label: 'Overall', value: feedbackSummary.avg_overall },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="rounded-lg bg-indigo-50 p-3 text-center">
-                      <p className="text-xs text-indigo-700">{label}</p>
-                      <p className="text-xl font-bold text-indigo-600">{value?.toFixed(1) || '-'}</p>
-                      <div className="flex justify-center gap-0.5 mt-1">
-                        {[1,2,3,4,5,6,7,8,9,10].map(s => (
-                          <div key={s} className={`w-1.5 h-1.5 rounded-full ${s <= Math.round(value || 0) ? 'bg-indigo-500' : 'bg-gray-200'}`} />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs text-gray-500">{feedbackSummary.total_received} feedback received</p>
-
-                {/* Recent feedback */}
-                {receivedFeedback.length > 0 && (
-                  <div className="space-y-2">
-                    {receivedFeedback.slice(0, 3).map((fb: any) => (
-                      <div key={fb.id} className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-medium text-gray-900">
-                            {fb.anonymous ? 'Anonymous' : fb.giver_name || 'Peer'}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                            <span className="text-sm font-bold">{fb.overall_rating}/10</span>
-                          </div>
-                        </div>
-                        {fb.strengths && <p className="text-sm text-green-700 mt-1">{fb.strengths}</p>}
-                        {fb.areas_to_improve && <p className="text-sm text-orange-700 mt-1">{fb.areas_to_improve}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-gray-400">No peer feedback received yet.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Certificate Download */}
-        {fellow.status === 'graduated' || fellow.status === 'graduated_distinction' ? (
-          <Card className="border-yellow-200 bg-yellow-50/30">
-            <div className="flex items-center justify-between p-2">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-yellow-100">
-                  <Award className="h-6 w-6 text-yellow-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-gray-900">
-                    {fellow.status === 'graduated_distinction' ? 'Graduated with Distinction!' : 'Congratulations, Graduate!'}
-                  </p>
-                  <p className="text-sm text-gray-600">Download your completion certificate</p>
-                </div>
-              </div>
-              <Button onClick={handleDownloadCertificate} disabled={downloadingCert}>
-                <Download className="mr-2 h-4 w-4" />
-                {downloadingCert ? 'Downloading...' : 'Download Certificate'}
-              </Button>
-            </div>
-          </Card>
-        ) : null}
-
-        {/* Peer Feedback Modal */}
-        <Modal
-          open={feedbackModalOpen}
-          onOpenChange={setFeedbackModalOpen}
-          title="Give Peer Feedback"
-          size="lg"
-        >
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Team Member *</label>
-              <select
-                value={feedbackForm.receiver_id}
-                onChange={e => setFeedbackForm(prev => ({ ...prev, receiver_id: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+        <Section title="Milestones" description="Scores your programme team records at each milestone">
+          <div className="ml-grid" style={{ ['--min' as string]: '140px' }}>
+            {[
+              { label: 'Milestone 1', value: fellow.milestone_1_score, pct: true },
+              { label: 'Milestone 2', value: fellow.milestone_2_score, pct: true },
+              { label: 'Milestone 3', value: fellow.milestone_3_score, pct: true },
+              { label: 'Final score', value: fellow.final_score, pct: false },
+            ].map(({ label, value, pct }) => (
+              <Metric
+                key={label}
+                label={label}
+                value={value != null ? (pct ? value : value.toFixed(1)) : '–'}
+                unit={value != null && pct ? '%' : undefined}
+                note={value == null ? 'Not scored yet' : undefined}
               >
-                <option value="">Select a teammate...</option>
-                {objectives.filter(o => o.owner_fellow_id && o.owner_fellow_id !== fellow?.id)
-                  .reduce((acc: string[], o) => acc.includes(o.owner_fellow_id!) ? acc : [...acc, o.owner_fellow_id!], [])
-                  .map(fId => (
-                    <option key={fId} value={fId}>{fId.slice(0, 8)}...</option>
-                  ))}
-              </select>
+                {value != null && pct ? <ProgressBar value={Math.min(value, 100)} size="sm" name={label} /> : null}
+              </Metric>
+            ))}
+          </div>
+        </Section>
+      </div>
+
+      {/* Check-in history */}
+      <Section
+        title="Check-in history"
+        description="Every weekly check-in you have submitted"
+        flush
+        action={
+          !hasCheckedInThisWeek ? (
+            <Button size="sm" variant="secondary" iconLeft="activity" onClick={() => setCheckInModalOpen(true)}>
+              Submit Check-in
+            </Button>
+          ) : (
+            <StatusBadge status="submitted" label={`Week ${currentWeek} submitted`} />
+          )
+        }
+      >
+        <DataTable
+          rows={sortedCheckIns}
+          search={false}
+          pageSize={6}
+          exportName="check-ins"
+          columns={[
+            {
+              key: 'week',
+              label: 'Week',
+              sortable: true,
+              render: (c: CheckIn) => (
+                <span className="ml-cell">
+                  <b>Week {c.week}</b>
+                  <small>{day(c.submitted_at)}</small>
+                </span>
+              ),
+              export: (c: CheckIn) => `Week ${c.week}`,
+            },
+            { key: 'accomplishments', label: 'Accomplishments', render: (c: CheckIn) => <span className="line-clamp-2 text-sm">{c.accomplishments}</span> },
+            {
+              key: 'self_assessment',
+              label: 'Self assessment',
+              render: (c: CheckIn) => words(c.self_assessment),
+              export: (c: CheckIn) => words(c.self_assessment),
+            },
+            {
+              key: 'energy_level',
+              label: 'Energy',
+              align: 'right' as const,
+              render: (c: CheckIn) => <span className="ml-num">{c.energy_level != null ? `${c.energy_level} / 10` : '–'}</span>,
+            },
+            {
+              key: 'sentiment_score',
+              label: 'Sentiment',
+              align: 'right' as const,
+              render: (c: CheckIn) => <span className="ml-num">{c.sentiment_score != null ? c.sentiment_score.toFixed(2) : '–'}</span>,
+            },
+          ]}
+          empty={
+            <EmptyState icon="activity" title="No check-ins submitted yet">
+              Submit your first check-in at the end of the week.
+            </EmptyState>
+          }
+        />
+      </Section>
+
+      {/* Attendance record */}
+      <Section title="Attendance record" description="Every meeting you were expected at">
+        {attendance.length === 0 ? (
+          <EmptyState icon="calendar" title="No attendance records yet">
+            Attendance is recorded when you join a team meeting.
+          </EmptyState>
+        ) : (
+          <div className="ml-stack" style={{ gap: 16 }}>
+            <div className="ml-grid" style={{ ['--min' as string]: '120px' }}>
+              <Metric label="Total" value={attendanceCounts.total} />
+              <Metric label="Present" value={attendanceCounts.present} />
+              <Metric label="Late" value={attendanceCounts.late} />
+              <Metric label="Absent" value={attendanceCounts.absent} />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Strengths *</label>
-              <textarea
-                rows={2}
-                value={feedbackForm.strengths}
-                onChange={e => setFeedbackForm(prev => ({ ...prev, strengths: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="What does this person do well?"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Areas to Improve</label>
-              <textarea
-                rows={2}
-                value={feedbackForm.areas_to_improve}
-                onChange={e => setFeedbackForm(prev => ({ ...prev, areas_to_improve: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="Constructive suggestions..."
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              {(['collaboration_rating', 'communication_rating', 'technical_rating', 'overall_rating'] as const).map(field => (
-                <div key={field}>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 capitalize">
-                    {field.replace('_rating', '')} ({feedbackForm[field]}/10)
-                  </label>
-                  <input
-                    type="range" min="1" max="10"
-                    value={feedbackForm[field]}
-                    onChange={e => setFeedbackForm(prev => ({ ...prev, [field]: parseInt(e.target.value) }))}
-                    className="w-full"
-                  />
-                </div>
+            <DataTable
+              rows={attendance.slice(0, 12)}
+              search={false}
+              pageSize={6}
+              columns={[
+                { key: 'meeting_type', label: 'Meeting', render: (a: Attendance) => words(a.meeting_type) || 'Meeting' },
+                {
+                  key: 'scheduled_at',
+                  label: 'Date',
+                  render: (a: Attendance) => <span className="ml-num">{a.scheduled_at ? day(a.scheduled_at) : '–'}</span>,
+                },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  align: 'right' as const,
+                  render: (a: Attendance) => (
+                    <Badge tone={ATTENDANCE_TONE[a.status] || 'neutral'} dot>
+                      {words(a.status)}
+                    </Badge>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        )}
+      </Section>
+
+      {/* Peer Feedback */}
+      <Section
+        title="Peer feedback"
+        description="What your teammates say about working with you"
+        action={
+          <span className="ml-cell-row">
+            {feedbackSaved ? <AnimatedIcon key={feedbackSaved} name="check" size={18} label="Feedback sent" /> : null}
+            <Button size="sm" variant="secondary" iconLeft="message" onClick={() => setFeedbackModalOpen(true)}>
+              Give Feedback
+            </Button>
+          </span>
+        }
+      >
+        {feedbackSummary && feedbackSummary.total_received > 0 ? (
+          <div className="ml-stack" style={{ gap: 16 }}>
+            <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+              {[
+                { label: 'Collaboration', value: feedbackSummary.avg_collaboration },
+                { label: 'Communication', value: feedbackSummary.avg_communication },
+                { label: 'Technical', value: feedbackSummary.avg_technical },
+                { label: 'Overall', value: feedbackSummary.avg_overall },
+              ].map(({ label, value }) => (
+                <ScoreBar key={label} label={label} value={Number((value || 0).toFixed(1))} max={10} />
               ))}
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={feedbackForm.anonymous}
-                onChange={e => setFeedbackForm(prev => ({ ...prev, anonymous: e.target.checked }))}
-                className="rounded border-gray-300"
-              />
-              <label className="text-sm text-gray-700">Submit anonymously</label>
-            </div>
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="secondary" onClick={() => setFeedbackModalOpen(false)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={handleSubmitFeedback}
-                disabled={submittingFeedback || !feedbackForm.receiver_id || !feedbackForm.strengths.trim()}
-              >
-                {submittingFeedback ? 'Submitting...' : 'Submit Feedback'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+            <p className="text-xs text-fg3">{feedbackSummary.total_received} feedback received</p>
 
-        {/* Check-in Submission Modal */}
-        <Modal
-          open={checkInModalOpen}
-          onOpenChange={setCheckInModalOpen}
-          title={`Week ${currentWeek} Check-in`}
-          size="lg"
+            {receivedFeedback.length > 0 && (
+              <ul className="divide-y divide-line">
+                {receivedFeedback.slice(0, 3).map((fb: any) => (
+                  <li key={fb.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-fg1">{fb.anonymous ? 'Anonymous' : fb.giver_name || 'Peer'}</span>
+                      <span className="ml-num text-sm text-fg1">{fb.overall_rating} / 10</span>
+                    </div>
+                    {fb.strengths && (
+                      <p className="text-sm text-fg2">
+                        <b className="text-fg1">Strengths:</b> {fb.strengths}
+                      </p>
+                    )}
+                    {fb.areas_to_improve && (
+                      <p className="text-sm text-fg2">
+                        <b className="text-fg1">To improve:</b> {fb.areas_to_improve}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <EmptyState icon="message" title="No peer feedback received yet">
+            Feedback from your teammates appears here after each sprint.
+          </EmptyState>
+        )}
+      </Section>
+
+      {/* Certificate Download */}
+      {isGraduate ? (
+        <Section
+          title={fellow.status === 'graduated_distinction' ? 'Graduated with distinction' : 'Congratulations, graduate'}
+          description="Download your completion certificate"
+          action={
+            <Button variant="secondary" onClick={handleDownloadCertificate} disabled={downloadingCert} iconLeft={downloadingCert ? undefined : 'download'}>
+              {downloadingCert ? <AnimatedIcon name="download" size={18} label="Preparing certificate" /> : null}
+              Download Certificate
+            </Button>
+          }
         >
-          <div className="space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">What did you accomplish this week? *</label>
-              <textarea
-                rows={3}
-                value={checkInForm.accomplishments}
-                onChange={e => setCheckInForm(prev => ({ ...prev, accomplishments: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="Describe your key accomplishments..."
-              />
-            </div>
+          <StatusBadge status="completed" label={words(fellow.status)} />
+        </Section>
+      ) : null}
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">What will you focus on next week?</label>
-              <textarea
-                rows={2}
-                value={checkInForm.next_focus}
-                onChange={e => setCheckInForm(prev => ({ ...prev, next_focus: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="Your priorities for next week..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Any blockers?</label>
-              <textarea
-                rows={2}
-                value={checkInForm.blockers}
-                onChange={e => setCheckInForm(prev => ({ ...prev, blockers: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="Anything blocking your progress..."
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Do you need help with anything?</label>
-              <textarea
-                rows={2}
-                value={checkInForm.needs_help}
-                onChange={e => setCheckInForm(prev => ({ ...prev, needs_help: e.target.value }))}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                placeholder="Resources or support you need..."
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Self Assessment</label>
-                <select
-                  value={checkInForm.self_assessment}
-                  onChange={e => setCheckInForm(prev => ({ ...prev, self_assessment: e.target.value }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                >
-                  <option value="on_track">On Track</option>
-                  <option value="slightly_behind">Slightly Behind</option>
-                  <option value="behind">Behind</option>
-                  <option value="significantly_behind">Significantly Behind</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Energy Level (1-10)</label>
+      {/* Peer Feedback Modal */}
+      <Modal
+        open={feedbackModalOpen}
+        onOpenChange={setFeedbackModalOpen}
+        title="Give Peer Feedback"
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setFeedbackModalOpen(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={handleSubmitFeedback}
+              loading={submittingFeedback}
+              disabled={submittingFeedback || !feedbackForm.receiver_id || !feedbackForm.strengths.trim()}
+            >
+              Submit Feedback
+            </Button>
+          </>
+        }
+      >
+        <div className="ml-stack" style={{ gap: 16 }}>
+          <Select
+            label="Team member"
+            value={feedbackForm.receiver_id}
+            onChange={e => setFeedbackForm(prev => ({ ...prev, receiver_id: e.target.value }))}
+          >
+            <option value="">Select a teammate</option>
+            {teammateIds.map(fId => (
+              <option key={fId} value={fId}>{fId.slice(0, 8)}</option>
+            ))}
+          </Select>
+          <Textarea
+            label="Strengths"
+            value={feedbackForm.strengths}
+            onChange={e => setFeedbackForm(prev => ({ ...prev, strengths: e.target.value }))}
+            placeholder="What does this person do well?"
+          />
+          <Textarea
+            label="Areas to improve"
+            value={feedbackForm.areas_to_improve}
+            onChange={e => setFeedbackForm(prev => ({ ...prev, areas_to_improve: e.target.value }))}
+            placeholder="Constructive suggestions"
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {(['collaboration_rating', 'communication_rating', 'technical_rating', 'overall_rating'] as const).map(field => (
+              <div key={field} className="ml-field">
+                <label className="ml-field__label" htmlFor={`fb-${field}`}>
+                  {words(field.replace('_rating', ''))} <span className="ml-num">({feedbackForm[field]} / 10)</span>
+                </label>
                 <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={checkInForm.energy_level}
-                  onChange={e => setCheckInForm(prev => ({ ...prev, energy_level: parseInt(e.target.value) || 5 }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                  id={`fb-${field}`}
+                  type="range"
+                  min="1"
+                  max="10"
+                  value={feedbackForm[field]}
+                  onChange={e => setFeedbackForm(prev => ({ ...prev, [field]: parseInt(e.target.value) }))}
+                  className="w-full accent-[var(--fg1)]"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Collaboration (1-10)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={10}
-                  value={checkInForm.collaboration_rating}
-                  onChange={e => setCheckInForm(prev => ({ ...prev, collaboration_rating: parseInt(e.target.value) || 5 }))}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="secondary" onClick={() => setCheckInModalOpen(false)}>Cancel</Button>
-              <Button
-                variant="primary"
-                onClick={handleSubmitCheckIn}
-                disabled={submittingCheckIn || !checkInForm.accomplishments.trim()}
-              >
-                {submittingCheckIn ? 'Submitting...' : 'Submit Check-in'}
-              </Button>
-            </div>
+            ))}
           </div>
-        </Modal>
-      </div>
+          <Checkbox
+            label="Submit anonymously"
+            checked={feedbackForm.anonymous}
+            onChange={e => setFeedbackForm(prev => ({ ...prev, anonymous: e.target.checked }))}
+          />
+        </div>
+      </Modal>
+
+      {/* Check-in Submission Modal */}
+      <Modal
+        open={checkInModalOpen}
+        onOpenChange={setCheckInModalOpen}
+        title={`Week ${currentWeek} Check-in`}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCheckInModalOpen(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              onClick={handleSubmitCheckIn}
+              loading={submittingCheckIn}
+              disabled={submittingCheckIn || !checkInForm.accomplishments.trim()}
+            >
+              Submit Check-in
+            </Button>
+          </>
+        }
+      >
+        <div className="ml-stack" style={{ gap: 16 }}>
+          <Textarea
+            label="What did you accomplish this week?"
+            rows={3}
+            value={checkInForm.accomplishments}
+            onChange={e => setCheckInForm(prev => ({ ...prev, accomplishments: e.target.value }))}
+            placeholder="Describe your key accomplishments"
+          />
+          <Textarea
+            label="What will you focus on next week?"
+            value={checkInForm.next_focus}
+            onChange={e => setCheckInForm(prev => ({ ...prev, next_focus: e.target.value }))}
+            placeholder="Your priorities for next week"
+          />
+          <Textarea
+            label="Any blockers?"
+            value={checkInForm.blockers}
+            onChange={e => setCheckInForm(prev => ({ ...prev, blockers: e.target.value }))}
+            placeholder="Anything blocking your progress"
+          />
+          <Textarea
+            label="Do you need help with anything?"
+            value={checkInForm.needs_help}
+            onChange={e => setCheckInForm(prev => ({ ...prev, needs_help: e.target.value }))}
+            placeholder="Resources or support you need"
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Select
+              label="Self assessment"
+              value={checkInForm.self_assessment}
+              onChange={e => setCheckInForm(prev => ({ ...prev, self_assessment: e.target.value }))}
+              options={SELF_ASSESSMENT}
+            />
+            <TextField
+              label="Energy level (1 to 10)"
+              type="number"
+              min={1}
+              max={10}
+              value={checkInForm.energy_level}
+              onChange={e => setCheckInForm(prev => ({ ...prev, energy_level: parseInt(e.target.value) || 5 }))}
+            />
+            <TextField
+              label="Collaboration (1 to 10)"
+              type="number"
+              min={1}
+              max={10}
+              value={checkInForm.collaboration_rating}
+              onChange={e => setCheckInForm(prev => ({ ...prev, collaboration_rating: parseInt(e.target.value) || 5 }))}
+            />
+          </div>
+        </div>
+      </Modal>
     </AppLayout>
   );
 }

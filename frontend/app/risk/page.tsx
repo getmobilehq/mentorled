@@ -1,30 +1,77 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { PageSkeleton } from '@/components/ui/Skeleton';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { riskAPI, cohortsAPI, aiAPI } from '@/lib/api';
-import {
-  AlertTriangle, CheckCircle, TrendingUp, TrendingDown,
-  Users, Shield, BarChart3, Activity, Target, Calendar,
-  Clock, Eye, Zap, Brain,
-} from 'lucide-react';
 import type { Cohort, RiskAssessmentDetail, RiskSignals, RiskConcern, RiskAlert } from '@/types';
+import { day, trackLabel, words } from '@/lib/labels';
+import {
+  AnimatedIcon,
+  Badge,
+  Banner,
+  Button,
+  Chip,
+  DataTable,
+  Delta,
+  DonutChart,
+  EmptyState,
+  IconButton,
+  LineChart,
+  Metric,
+  PageHeader,
+  ScoreBar,
+  Section,
+  Select,
+  TextField,
+  Timeline,
+} from '@/components/mentorled';
+import { RISK_BANDS, RISK_LABEL, RISK_ORDER, RISK_TONE, RiskBadge, followUp, riskLabel } from '@/components/risk/RiskLevel';
 
-// Signal display configuration
-const SIGNAL_CONFIG: Record<keyof RiskSignals, { label: string; weight: string; icon: React.ReactNode }> = {
-  attendance_score: { label: 'Attendance', weight: '20%', icon: <Calendar className="h-4 w-4" /> },
-  check_in_sentiment: { label: 'Sentiment', weight: '15%', icon: <Activity className="h-4 w-4" /> },
-  check_in_completeness: { label: 'Completeness', weight: '10%', icon: <CheckCircle className="h-4 w-4" /> },
-  sprint_delivery: { label: 'Sprint Delivery', weight: '25%', icon: <Target className="h-4 w-4" /> },
-  evidence_submission: { label: 'Evidence', weight: '15%', icon: <Eye className="h-4 w-4" /> },
-  mentor_flags: { label: 'Mentor Flags', weight: '10%', icon: <Shield className="h-4 w-4" /> },
-  trend: { label: 'Trend', weight: '5%', icon: <TrendingUp className="h-4 w-4" /> },
+// Signal display configuration (weights from the scoring rule)
+const SIGNAL_CONFIG: Record<keyof RiskSignals, { label: string; weight: string }> = {
+  attendance_score: { label: 'Attendance', weight: '20%' },
+  check_in_sentiment: { label: 'Sentiment', weight: '15%' },
+  check_in_completeness: { label: 'Check-in completeness', weight: '10%' },
+  sprint_delivery: { label: 'Sprint delivery', weight: '25%' },
+  evidence_submission: { label: 'Evidence', weight: '15%' },
+  mentor_flags: { label: 'Mentor flags', weight: '10%' },
+  trend: { label: 'Trend', weight: '5%' },
+};
+
+const ALERT_LABEL: Record<string, string> = {
+  high_absences: 'High absences',
+  low_attendance: 'Low attendance',
+  low_sentiment: 'Low sentiment',
+  persistent_risk: 'Persistent risk',
+  low_energy: 'Low energy',
+};
+
+const SEVERITY: Record<string, { tone: 'danger' | 'warning' | 'neutral'; label: string }> = {
+  critical: { tone: 'danger', label: 'Critical' },
+  high: { tone: 'warning', label: 'High' },
+  medium: { tone: 'neutral', label: 'Medium' },
+};
+
+const ACTION_OPTIONS = [
+  { value: '', label: 'Select an action' },
+  { value: 'continue_monitoring', label: 'Continue monitoring' },
+  { value: 'scheduled_1_on_1', label: 'Scheduled a 1-on-1' },
+  { value: 'issued_warning', label: 'Issued a warning' },
+  { value: 'final_warning', label: 'Issued a final warning' },
+  { value: 'immediate_intervention', label: 'Immediate intervention' },
+  { value: 'referred_to_mentor', label: 'Referred to mentor' },
+  { value: 'no_action_needed', label: 'No action needed' },
+];
+const ACTION_LABEL: Record<string, string> = Object.fromEntries(ACTION_OPTIONS.filter((o) => o.value).map((o) => [o.value, o.label]));
+const actionLabel = (a?: string | null) => (a ? ACTION_LABEL[a] || words(a) : '');
+
+const TIMELINE_TONE: Record<string, 'success' | 'warning' | 'danger'> = {
+  on_track: 'success',
+  monitor: 'warning',
+  at_risk: 'danger',
+  critical: 'danger',
 };
 
 interface RiskDashboardFellow {
@@ -52,22 +99,15 @@ interface RiskDashboardData {
   fellows: RiskDashboardFellow[];
 }
 
-const RISK_COLORS: Record<string, { bg: string; text: string; bar: string; badge: 'success' | 'warning' | 'danger' | 'info' }> = {
-  on_track: { bg: 'bg-green-50', text: 'text-green-700', bar: 'bg-green-500', badge: 'success' },
-  monitor: { bg: 'bg-yellow-50', text: 'text-yellow-700', bar: 'bg-yellow-500', badge: 'warning' },
-  at_risk: { bg: 'bg-orange-50', text: 'text-orange-700', bar: 'bg-orange-500', badge: 'danger' },
-  critical: { bg: 'bg-red-50', text: 'text-red-700', bar: 'bg-red-500', badge: 'danger' },
-};
+type Filter = 'all' | 'on_track' | 'monitor' | 'at_risk' | 'critical';
 
-function getSignalColor(value: number): string {
-  if (value >= 0.7) return 'bg-green-500';
-  if (value >= 0.5) return 'bg-yellow-500';
-  if (value >= 0.3) return 'bg-orange-500';
-  return 'bg-red-500';
-}
-
-function formatRiskLevel(level: string): string {
-  return level.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+/** The two weakest signals, as the reason a fellow is flagged. */
+function weakestSignals(signals?: RiskSignals) {
+  if (!signals) return [];
+  return Object.entries(signals)
+    .sort(([, a], [, b]) => (a as number) - (b as number))
+    .slice(0, 2)
+    .map(([key, val]) => `${SIGNAL_CONFIG[key as keyof RiskSignals]?.label || words(key)} ${Math.round((val as number) * 100)}%`);
 }
 
 export default function RiskDashboardPage() {
@@ -76,7 +116,7 @@ export default function RiskDashboardPage() {
   const [selectedCohortId, setSelectedCohortId] = useState<string>('');
   const [currentWeek, setCurrentWeek] = useState<number>(3);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'on_track' | 'monitor' | 'at_risk' | 'critical'>('all');
+  const [filter, setFilter] = useState<Filter>('all');
 
   // Detail modal
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -197,7 +237,7 @@ export default function RiskDashboardPage() {
       const res = await riskAPI.assessBulk(selectedCohortId, currentWeek);
       const data = res.data;
       setAssessResult(
-        `Assessed ${data.assessed} fellows: ${data.summary.on_track} on track, ${data.summary.monitor} monitor, ${data.summary.at_risk} at risk, ${data.summary.critical} critical${data.errors > 0 ? ` (${data.errors} errors)` : ''}`
+        `Assessed ${data.assessed} fellows: ${data.summary.on_track} on track, ${data.summary.monitor} on watch, ${data.summary.at_risk} at risk, ${data.summary.critical} critical${data.errors > 0 ? ` (${data.errors} errors)` : ''}`
       );
       await fetchDashboard();
     } catch (error) {
@@ -216,6 +256,8 @@ export default function RiskDashboardPage() {
   }, [dashboardData, filter]);
 
   const totalFellows = dashboardData?.fellows.length || 0;
+  const visibleAlerts = alerts.filter(a => !alertsDismissed.has(`${a.fellow_id}-${a.alert_type}`));
+  const cohortName = cohorts.find(c => c.id === selectedCohortId)?.name;
 
   if (loading && !dashboardData) {
     return (
@@ -225,599 +267,393 @@ export default function RiskDashboardPage() {
     );
   }
 
+  const columns = [
+    {
+      key: 'name',
+      label: 'Fellow',
+      sortable: true,
+      render: (f: RiskDashboardFellow) => (
+        <span className="ml-cell">
+          <b>{f.name}</b>
+          <small>{trackLabel(f.role)}{f.team_name ? ` · ${f.team_name}` : ''}</small>
+        </span>
+      ),
+      export: (f: RiskDashboardFellow) => f.name,
+    },
+    { key: 'team_name', label: 'Team', sortable: true, render: (f: RiskDashboardFellow) => f.team_name || 'No team' },
+    {
+      key: 'risk_level',
+      label: 'Level',
+      sortable: true,
+      sortValue: (f: RiskDashboardFellow) => RISK_ORDER.indexOf(f.risk_level as (typeof RISK_ORDER)[number]),
+      render: (f: RiskDashboardFellow) => <RiskBadge level={f.risk_level} />,
+      export: (f: RiskDashboardFellow) => riskLabel(f.risk_level),
+    },
+    {
+      key: 'risk_score',
+      label: 'Score',
+      sortable: true,
+      align: 'right' as const,
+      render: (f: RiskDashboardFellow) => <span className="ml-num">{Math.round(f.risk_score * 100)} / 100</span>,
+      export: (f: RiskDashboardFellow) => Math.round(f.risk_score * 100),
+    },
+    {
+      key: 'reason',
+      label: 'Weakest signals',
+      render: (f: RiskDashboardFellow) => <span style={{ color: 'var(--fg2)' }}>{weakestSignals(f.signals).join(', ') || 'Not scored'}</span>,
+      export: (f: RiskDashboardFellow) => weakestSignals(f.signals).join('; '),
+    },
+    {
+      key: 'recommended_action',
+      label: 'Who follows up',
+      sortable: true,
+      render: (f: RiskDashboardFellow) => followUp(f.recommended_action),
+      export: (f: RiskDashboardFellow) => followUp(f.recommended_action),
+    },
+    {
+      label: '',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (f: RiskDashboardFellow) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          iconLeft="eye"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleViewFellow(f);
+          }}
+        >
+          View
+        </Button>
+      ),
+    },
+  ];
+
+  const latest = fellowRiskHistory[0];
+  const history = [...fellowRiskHistory].reverse();
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Risk Dashboard</h1>
-          <p className="mt-2 text-gray-600">
-            7-signal weighted risk assessment for active fellows
-          </p>
+      <PageHeader
+        title="Risk"
+        description="Fellows who may not finish, why, and who is following up."
+        meta={cohortName ? `${cohortName} · week ${currentWeek} of 12` : undefined}
+        actions={
+          <>
+            <Button variant="secondary" onClick={fetchDashboard} disabled={loading} className="app-refresh">
+              <span className="ml-cell-row" style={{ gap: 8 }}>
+                <AnimatedIcon name="refresh" size={18} play={loading} />
+                Refresh
+              </span>
+            </Button>
+            <Button iconLeft="target" onClick={handleAssessAll} loading={assessing} disabled={!selectedCohortId}>
+              Assess All
+            </Button>
+          </>
+        }
+      />
+
+      <div className="ml-cell-row" style={{ gap: 16, alignItems: 'flex-end' }}>
+        <div style={{ minWidth: 240 }}>
+          <Select
+            label="Cohort"
+            value={selectedCohortId}
+            onChange={(e) => setSelectedCohortId(e.target.value)}
+            options={cohorts.map(c => ({ value: c.id, label: c.name }))}
+          />
         </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap gap-4 items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cohort</label>
-            <select
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-              value={selectedCohortId}
-              onChange={(e) => setSelectedCohortId(e.target.value)}
-            >
-              {cohorts.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Week</label>
-            <input
-              type="number"
-              min="1"
-              max="12"
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 w-20"
-              value={currentWeek}
-              onChange={(e) => setCurrentWeek(parseInt(e.target.value) || 1)}
-            />
-          </div>
-          <Button onClick={fetchDashboard} size="sm" variant="secondary">
-            <Zap className="mr-1 h-4 w-4" /> Refresh
-          </Button>
-          <Button onClick={handleAssessAll} size="sm" disabled={assessing || !selectedCohortId}>
-            {assessing ? (
-              <><Activity className="mr-1 h-4 w-4 animate-spin" /> Assessing...</>
-            ) : (
-              <><Target className="mr-1 h-4 w-4" /> Assess All</>
-            )}
-          </Button>
+        <div style={{ width: 120 }}>
+          <TextField
+            label="Week"
+            type="number"
+            min={1}
+            max={12}
+            value={currentWeek}
+            onChange={(e) => setCurrentWeek(parseInt(e.target.value) || 1)}
+          />
         </div>
+      </div>
 
-        {assessResult && (
-          <div className={`rounded-lg border p-3 text-sm ${assessResult.includes('failed') ? 'bg-red-50 border-red-200 text-red-700' : 'bg-green-50 border-green-200 text-green-700'}`}>
-            {assessResult}
-          </div>
-        )}
+      {assessResult && (
+        <Banner
+          tone={assessResult.includes('failed') ? 'danger' : 'success'}
+          title={assessResult.includes('failed') ? 'Assessment did not finish' : 'Assessment complete'}
+          onClose={() => setAssessResult(null)}
+        >
+          {assessResult}
+        </Banner>
+      )}
 
-        {/* Pattern Detection Alerts */}
-        {alerts.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-orange-500" />
-              Pattern Alerts ({alerts.filter(a => !alertsDismissed.has(`${a.fellow_id}-${a.alert_type}`)).length})
-            </h3>
-            {alerts
-              .filter(a => !alertsDismissed.has(`${a.fellow_id}-${a.alert_type}`))
-              .map((alert) => {
+      {/* Lead with the work that is waiting: pattern alerts */}
+      {alerts.length > 0 && (
+        <Section
+          title="Needs attention"
+          description={`${visibleAlerts.length} pattern ${visibleAlerts.length === 1 ? 'alert' : 'alerts'}, most serious first. Each one states the reason and the next step.`}
+          flush
+        >
+          {visibleAlerts.length === 0 ? (
+            <EmptyState icon="check-circle" title="All alerts dismissed">
+              Alerts return the next time this cohort is loaded.
+            </EmptyState>
+          ) : (
+            <div>
+              {visibleAlerts.map((alert) => {
                 const key = `${alert.fellow_id}-${alert.alert_type}`;
-                const severityStyles = {
-                  critical: 'bg-red-50 border-red-300 text-red-800',
-                  high: 'bg-orange-50 border-orange-300 text-orange-800',
-                  medium: 'bg-yellow-50 border-yellow-300 text-yellow-800',
-                };
-                const alertIcons: Record<string, React.ReactNode> = {
-                  high_absences: <Calendar className="h-4 w-4" />,
-                  low_attendance: <Users className="h-4 w-4" />,
-                  low_sentiment: <TrendingDown className="h-4 w-4" />,
-                  persistent_risk: <Shield className="h-4 w-4" />,
-                  low_energy: <Activity className="h-4 w-4" />,
-                };
-                const alertLabels: Record<string, string> = {
-                  high_absences: 'High Absences',
-                  low_attendance: 'Low Attendance',
-                  low_sentiment: 'Low Sentiment',
-                  persistent_risk: 'Persistent Risk',
-                  low_energy: 'Low Energy',
-                };
+                const sev = SEVERITY[alert.severity] || SEVERITY.medium;
                 return (
-                  <div
-                    key={key}
-                    className={`flex items-center justify-between rounded-lg border p-3 ${severityStyles[alert.severity]}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      {alertIcons[alert.alert_type] || <AlertTriangle className="h-4 w-4" />}
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm">{alert.fellow_name}</span>
-                          <Badge variant={alert.severity === 'critical' ? 'danger' : alert.severity === 'high' ? 'warning' : 'info'}>
-                            {alertLabels[alert.alert_type] || alert.alert_type}
-                          </Badge>
-                        </div>
-                        <p className="text-xs mt-0.5">{alert.message}</p>
-                      </div>
+                  <div className="ml-flag" key={key}>
+                    <Badge tone={sev.tone} dot>{sev.label}</Badge>
+                    <div className="ml-flag__body">
+                      <b>{alert.fellow_name}</b> · {ALERT_LABEL[alert.alert_type] || words(alert.alert_type)}: {alert.message}
+                      {alert.recommended_action ? <small>Next step: {alert.recommended_action}</small> : null}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs opacity-75">{alert.recommended_action}</span>
-                      <button
-                        onClick={() => dismissAlert(key)}
-                        className="text-xs opacity-50 hover:opacity-100 ml-2"
-                        title="Dismiss"
-                      >
-                        &times;
-                      </button>
-                    </div>
+                    <IconButton icon="x" label={`Dismiss alert for ${alert.fellow_name}`} size="sm" onClick={() => dismissAlert(key)} />
                   </div>
                 );
               })}
-          </div>
-        )}
+            </div>
+          )}
+        </Section>
+      )}
 
-        {dashboardData && (
-          <>
-            {/* Risk Distribution */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {(['on_track', 'monitor', 'at_risk', 'critical'] as const).map((level) => {
-                const count = dashboardData.summary[level];
-                const pct = totalFellows > 0 ? Math.round((count / totalFellows) * 100) : 0;
-                const colors = RISK_COLORS[level];
-                const icons = {
-                  on_track: <CheckCircle className="h-5 w-5 text-green-600" />,
-                  monitor: <TrendingUp className="h-5 w-5 text-yellow-600" />,
-                  at_risk: <AlertTriangle className="h-5 w-5 text-orange-600" />,
-                  critical: <Shield className="h-5 w-5 text-red-600" />,
-                };
-                return (
-                  <Card
-                    key={level}
-                    className={`cursor-pointer hover:shadow-md transition-shadow ${filter === level ? 'ring-2 ring-green-500' : ''}`}
-                    onClick={() => setFilter(filter === level ? 'all' : level)}
-                  >
-                    <div className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        {icons[level]}
-                        <span className="text-sm font-medium text-gray-600">{formatRiskLevel(level)}</span>
-                      </div>
-                      <p className={`mt-2 text-3xl font-bold ${colors.text}`}>{count}</p>
-                      <p className="text-xs text-gray-500 mt-1">{pct}% of fellows</p>
+      {dashboardData && (
+        <>
+          {/* Headline numbers */}
+          <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+            {RISK_ORDER.map((level) => {
+              const count = dashboardData.summary[level];
+              const pct = totalFellows > 0 ? Math.round((count / totalFellows) * 100) : 0;
+              return <Metric key={level} label={RISK_LABEL[level]} value={count} note={`${pct}% of ${totalFellows} fellows`} />;
+            })}
+          </div>
+
+          {/* Distribution beside the rule that sets the level */}
+          <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+            <Section title="Risk distribution" description={`${totalFellows} fellows assessed for week ${currentWeek}`}>
+              {totalFellows > 0 ? (
+                <DonutChart
+                  segments={RISK_ORDER.map((level) => ({
+                    label: RISK_LABEL[level],
+                    value: dashboardData.summary[level],
+                    tone: level === 'critical' ? 'ink' : RISK_TONE[level],
+                  }))}
+                  centerLabel="fellows"
+                  label="Fellows by risk level"
+                />
+              ) : (
+                <EmptyState icon="users" title="No fellows assessed">
+                  Use Assess All to score every fellow in this cohort.
+                </EmptyState>
+              )}
+            </Section>
+            <Section title="How the level is set" description="Seven signals, weighted, give a score out of 100. A higher score is better.">
+              <div className="ml-stack" style={{ gap: 16 }}>
+                <div className="ml-stack" style={{ gap: 8 }}>
+                  {RISK_BANDS.map((b) => (
+                    <div key={b.level} className="ml-cell-row" style={{ justifyContent: 'space-between', width: '100%' }}>
+                      <RiskBadge level={b.level} />
+                      <span className="ml-num" style={{ color: 'var(--fg2)' }}>Score {b.range}</span>
                     </div>
-                  </Card>
-                );
-              })}
+                  ))}
+                </div>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: '18px', color: 'var(--fg3)' }}>
+                  Weights: {Object.values(SIGNAL_CONFIG).map((s) => `${s.label.toLowerCase()} ${s.weight}`).join(', ')}.
+                </p>
+              </div>
+            </Section>
+          </div>
+
+          {/* Fellows */}
+          <DataTable
+            title="Fellows"
+            columns={columns}
+            rows={filteredFellows}
+            searchPlaceholder="Search by name or team"
+            searchKeys={['name', 'team_name', 'role']}
+            exportName="risk-fellows"
+            onRowClick={handleViewFellow}
+            loading={loading}
+            filters={(['all', ...RISK_ORDER] as Filter[]).map((f) => (
+              <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>
+                {f === 'all' ? 'All' : RISK_LABEL[f]} ({f === 'all' ? totalFellows : dashboardData.summary[f]})
+              </Chip>
+            ))}
+            empty={
+              <EmptyState icon="users" title="No fellows">
+                {filter === 'all' ? 'No fellows found in this cohort.' : `No fellows are ${RISK_LABEL[filter].toLowerCase()}.`}
+              </EmptyState>
+            }
+          />
+        </>
+      )}
+
+      {/* Detail Modal */}
+      <Modal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        title={selectedFellow ? selectedFellow.name : 'Risk Detail'}
+        description={selectedFellow ? `${trackLabel(selectedFellow.role)}${selectedFellow.team_name ? ` · ${selectedFellow.team_name}` : ''}` : undefined}
+        size="lg"
+        footer={<Button variant="ghost" onClick={() => setDetailModalOpen(false)}>Close</Button>}
+      >
+        {loadingDetail ? (
+          <div className="ml-cell-row" style={{ padding: '24px 0', color: 'var(--fg2)' }}>
+            <AnimatedIcon name="loader" size={18} label="Loading" />
+            Loading risk details
+          </div>
+        ) : selectedFellow ? (
+          <div className="ml-stack" style={{ gap: 24 }}>
+            {/* Level and score */}
+            <div className="ml-cell-row" style={{ gap: 12 }}>
+              <RiskBadge level={selectedFellow.risk_level} />
+              <span className="ml-num" style={{ fontSize: 20, fontWeight: 600, color: 'var(--fg1)' }}>
+                {Math.round(selectedFellow.risk_score * 100)}
+                <span style={{ fontSize: 13, color: 'var(--fg3)' }}> / 100</span>
+              </span>
+              {selectedFellow.warnings_count > 0 ? (
+                <Badge tone="warning">{selectedFellow.warnings_count} {selectedFellow.warnings_count === 1 ? 'warning' : 'warnings'}</Badge>
+              ) : null}
             </div>
 
-            {/* Risk Distribution Bar */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-gray-600" />
-                  Risk Distribution
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex h-6 rounded-full overflow-hidden bg-gray-100">
-                  {totalFellows > 0 && (['on_track', 'monitor', 'at_risk', 'critical'] as const).map((level) => {
-                    const pct = (dashboardData.summary[level] / totalFellows) * 100;
-                    if (pct === 0) return null;
-                    return (
-                      <div
-                        key={level}
-                        className={`${RISK_COLORS[level].bar} transition-all`}
-                        style={{ width: `${pct}%` }}
-                        title={`${formatRiskLevel(level)}: ${dashboardData.summary[level]} (${Math.round(pct)}%)`}
+            {/* Prediction */}
+            <div className="ml-eval__block">
+              <div className="ml-cell-row" style={{ justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
+                <h4 style={{ margin: 0 }}>Predicted level</h4>
+                <Button size="sm" variant="secondary" iconLeft="zap" loading={predicting} onClick={() => handlePredictRisk(selectedFellow.id)}>
+                  {prediction ? 'Predict Again' : 'Predict'}
+                </Button>
+              </div>
+              {prediction ? (
+                <div className="ml-stack" style={{ gap: 12 }}>
+                  <div className="ml-cell-row" style={{ gap: 12 }}>
+                    <RiskBadge level={prediction.predicted_risk_level || 'unknown'} />
+                    {prediction.confidence ? (
+                      <span className="ml-num" style={{ fontSize: 13, color: 'var(--fg3)' }}>{Math.round(prediction.confidence * 100)}% confidence</span>
+                    ) : null}
+                    {prediction.trajectory ? (
+                      <Delta
+                        value={words(prediction.trajectory)}
+                        dir={prediction.trajectory === 'improving' ? 'up' : prediction.trajectory === 'declining' ? 'down' : 'flat'}
+                        label="trajectory"
                       />
-                    );
+                    ) : null}
+                  </div>
+                  {prediction.factors && prediction.factors.length > 0 ? (
+                    <div className="ml-tags">
+                      {prediction.factors.map((f: string, i: number) => (
+                        <Badge key={i}>{f}</Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                  {prediction.recommendation ? <p>{prediction.recommendation}</p> : null}
+                  <p style={{ fontSize: 13, color: 'var(--fg3)' }}>This is a suggestion. A person decides what happens next.</p>
+                </div>
+              ) : (
+                <p>Use Predict to estimate where this fellow is heading over the next weeks.</p>
+              )}
+            </div>
+
+            {/* Signals */}
+            {selectedFellow.signals && (
+              <div className="ml-eval__block">
+                <h4>Signals</h4>
+                <div className="ml-stack" style={{ gap: 12, marginTop: 8 }}>
+                  {(Object.keys(SIGNAL_CONFIG) as Array<keyof RiskSignals>).map((key) => {
+                    const cfg = SIGNAL_CONFIG[key];
+                    const val = selectedFellow.signals?.[key] ?? 0;
+                    return <ScoreBar key={key} label={`${cfg.label} (weight ${cfg.weight})`} value={Math.round(val * 100)} />;
                   })}
                 </div>
-                <div className="flex justify-between mt-2 text-xs text-gray-500">
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-green-500 inline-block" /> On Track</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-yellow-500 inline-block" /> Monitor</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-orange-500 inline-block" /> At Risk</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-red-500 inline-block" /> Critical</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Filter Tabs */}
-            <div className="flex flex-wrap gap-2">
-              {(['all', 'on_track', 'monitor', 'at_risk', 'critical'] as const).map((f) => {
-                const count = f === 'all' ? totalFellows : dashboardData.summary[f];
-                return (
-                  <Button
-                    key={f}
-                    variant={filter === f ? 'primary' : 'secondary'}
-                    size="sm"
-                    onClick={() => setFilter(f)}
-                  >
-                    {f === 'all' ? 'All' : formatRiskLevel(f)} ({count})
-                  </Button>
-                );
-              })}
-            </div>
-
-            {/* Fellows Table */}
-            <Card padding={false}>
-              <CardHeader className="px-6 pt-6">
-                <CardTitle>Fellows ({filteredFellows.length})</CardTitle>
-              </CardHeader>
-              <CardContent className="px-0">
-                {filteredFellows.length === 0 ? (
-                  <div className="py-12 text-center">
-                    <Users className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900">No fellows</h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                      {filter === 'all'
-                        ? 'No fellows found in this cohort.'
-                        : `No fellows in "${formatRiskLevel(filter)}" category.`}
-                    </p>
-                  </div>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fellow</TableHead>
-                        <TableHead>Team</TableHead>
-                        <TableHead>Risk Level</TableHead>
-                        <TableHead>Score</TableHead>
-                        <TableHead>Top Signals</TableHead>
-                        <TableHead>Action</TableHead>
-                        <TableHead className="text-right">-</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredFellows.map((fellow) => {
-                        const colors = RISK_COLORS[fellow.risk_level] || RISK_COLORS.on_track;
-                        // Find lowest 2 signals
-                        const signalEntries = fellow.signals
-                          ? Object.entries(fellow.signals)
-                            .sort(([, a], [, b]) => (a as number) - (b as number))
-                            .slice(0, 2)
-                          : [];
-                        return (
-                          <TableRow
-                            key={fellow.id}
-                            className="cursor-pointer hover:bg-gray-50"
-                            onClick={() => handleViewFellow(fellow)}
-                          >
-                            <TableCell>
-                              <div>
-                                <p className="font-medium text-gray-900">{fellow.name}</p>
-                                <p className="text-xs text-gray-500 capitalize">{fellow.role.replace(/_/g, ' ')}</p>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              {fellow.team_name ? (
-                                <Badge variant="secondary">{fellow.team_name}</Badge>
-                              ) : (
-                                <span className="text-gray-400">-</span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={colors.badge}>
-                                {formatRiskLevel(fellow.risk_level)}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                <div className="w-20 bg-gray-200 rounded-full h-2">
-                                  <div
-                                    className={`h-2 rounded-full ${colors.bar}`}
-                                    style={{ width: `${fellow.risk_score * 100}%` }}
-                                  />
-                                </div>
-                                <span className="text-sm font-semibold">{Math.round(fellow.risk_score * 100)}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                {signalEntries.map(([key, val]) => {
-                                  const cfg = SIGNAL_CONFIG[key as keyof RiskSignals];
-                                  const v = val as number;
-                                  return (
-                                    <span
-                                      key={key}
-                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs ${
-                                        v < 0.5 ? 'bg-red-100 text-red-700' : v < 0.7 ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'
-                                      }`}
-                                      title={`${cfg?.label}: ${Math.round(v * 100)}%`}
-                                    >
-                                      {cfg?.label.substring(0, 4)} {Math.round(v * 100)}%
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              {fellow.recommended_action && (
-                                <span className="text-xs text-gray-600 capitalize">
-                                  {fellow.recommended_action.replace(/_/g, ' ')}
-                                </span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div onClick={(e) => e.stopPropagation()}>
-                                <Button size="sm" variant="secondary" onClick={() => handleViewFellow(fellow)}>
-                                  View
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
-          </>
-        )}
-
-        {/* Detail Modal */}
-        <Modal
-          open={detailModalOpen}
-          onOpenChange={setDetailModalOpen}
-          title={selectedFellow ? `Risk Detail - ${selectedFellow.name}` : 'Risk Detail'}
-          size="lg"
-        >
-          {loadingDetail ? (
-            <div className="py-8 text-center text-gray-500">Loading risk details...</div>
-          ) : selectedFellow ? (
-            <div className="space-y-6 max-h-[70vh] overflow-y-auto">
-              {/* Fellow Header */}
-              <div className={`rounded-lg p-4 ${RISK_COLORS[selectedFellow.risk_level]?.bg || 'bg-gray-50'}`}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-lg font-semibold text-gray-900">{selectedFellow.name}</p>
-                    <p className="text-sm text-gray-600 capitalize">{selectedFellow.role.replace(/_/g, ' ')}</p>
-                    {selectedFellow.team_name && (
-                      <Badge variant="info" className="mt-1">{selectedFellow.team_name}</Badge>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <Badge
-                      variant={RISK_COLORS[selectedFellow.risk_level]?.badge || 'info'}
-                      className="text-lg px-3 py-1"
-                    >
-                      {formatRiskLevel(selectedFellow.risk_level)}
-                    </Badge>
-                    <p className="text-3xl font-bold mt-1">{Math.round(selectedFellow.risk_score * 100)}<span className="text-sm text-gray-500">/100</span></p>
-                  </div>
-                </div>
               </div>
+            )}
 
-              {/* AI Prediction */}
-              <div className="rounded-lg bg-purple-50 border border-purple-200 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium text-purple-900 flex items-center gap-2">
-                    <Brain className="h-4 w-4" /> AI Risk Prediction
-                  </h4>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handlePredictRisk(selectedFellow.id)}
-                    disabled={predicting}
-                  >
-                    {predicting ? 'Predicting...' : prediction ? 'Refresh' : 'Predict'}
-                  </Button>
-                </div>
-                {prediction ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm text-purple-700">Predicted Level:</span>
-                      <Badge variant={RISK_COLORS[prediction.predicted_risk_level]?.badge || 'info'}>
-                        {formatRiskLevel(prediction.predicted_risk_level || 'unknown')}
-                      </Badge>
-                      {prediction.confidence && (
-                        <span className="text-xs text-purple-600">({Math.round(prediction.confidence * 100)}% confidence)</span>
-                      )}
-                    </div>
-                    {prediction.trajectory && (
-                      <div className="flex items-center gap-2 text-sm text-purple-700">
-                        {prediction.trajectory === 'improving' ? (
-                          <TrendingUp className="h-4 w-4 text-green-600" />
-                        ) : prediction.trajectory === 'declining' ? (
-                          <TrendingDown className="h-4 w-4 text-red-600" />
-                        ) : (
-                          <Activity className="h-4 w-4 text-yellow-600" />
-                        )}
-                        <span className="capitalize">{prediction.trajectory} trajectory</span>
-                      </div>
-                    )}
-                    {prediction.factors && prediction.factors.length > 0 && (
-                      <div className="mt-2">
-                        <p className="text-xs font-medium text-purple-900 mb-1">Key Factors:</p>
-                        <div className="flex flex-wrap gap-1">
-                          {prediction.factors.map((f: string, i: number) => (
-                            <span key={i} className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded">{f}</span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {prediction.recommendation && (
-                      <p className="text-sm text-purple-700 mt-2">{prediction.recommendation}</p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-purple-600">Click &quot;Predict&quot; to generate an AI risk prediction for this fellow.</p>
-                )}
-              </div>
-
-              {/* 7-Signal Breakdown */}
-              {selectedFellow.signals && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
-                    <BarChart3 className="h-4 w-4" /> Signal Breakdown
-                  </h4>
-                  <div className="space-y-3">
-                    {(Object.keys(SIGNAL_CONFIG) as Array<keyof RiskSignals>).map((key) => {
-                      const cfg = SIGNAL_CONFIG[key];
-                      const val = selectedFellow.signals?.[key] ?? 0;
-                      const pct = Math.round(val * 100);
-                      return (
-                        <div key={key} className="flex items-center gap-3">
-                          <div className="flex items-center gap-2 w-36 text-sm text-gray-700">
-                            {cfg.icon}
-                            <span>{cfg.label}</span>
-                          </div>
-                          <div className="flex-1 bg-gray-200 rounded-full h-3 relative">
-                            <div
-                              className={`h-3 rounded-full transition-all ${getSignalColor(val)}`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <div className="w-16 text-right">
-                            <span className={`text-sm font-semibold ${
-                              val >= 0.7 ? 'text-green-600' : val >= 0.5 ? 'text-yellow-600' : 'text-red-600'
-                            }`}>
-                              {pct}%
-                            </span>
-                          </div>
-                          <span className="text-xs text-gray-400 w-8">{cfg.weight}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Concerns */}
-              {selectedFellow.concerns && selectedFellow.concerns.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-orange-500" /> Concerns
-                  </h4>
-                  <div className="space-y-2">
-                    {selectedFellow.concerns.map((concern, idx) => (
-                      <div
-                        key={idx}
-                        className={`rounded-lg border p-3 ${
-                          concern.severity === 'high' ? 'border-red-200 bg-red-50' : 'border-yellow-200 bg-yellow-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant={concern.severity === 'high' ? 'danger' : 'warning'}>
-                            {concern.severity}
-                          </Badge>
-                          <span className="text-xs text-gray-500 capitalize">{concern.type}</span>
-                        </div>
-                        <p className="text-sm text-gray-800">{concern.description}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Latest Assessment Action */}
-              {fellowRiskHistory.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3">Latest Assessment (Week {fellowRiskHistory[0].week})</h4>
-
-                  {/* Recommended Action */}
-                  {fellowRiskHistory[0].recommended_action && (
-                    <div className="rounded-lg bg-blue-50 border border-blue-200 p-4 mb-3">
-                      <p className="text-sm font-medium text-blue-900">Recommended Action</p>
-                      <p className="text-base font-semibold text-blue-700 capitalize mt-1">
-                        {fellowRiskHistory[0].recommended_action.replace(/_/g, ' ')}
+            {/* Concerns */}
+            {selectedFellow.concerns && selectedFellow.concerns.length > 0 && (
+              <div className="ml-eval__block">
+                <h4>Concerns</h4>
+                <div className="ml-stack" style={{ gap: 8, marginTop: 8 }}>
+                  {selectedFellow.concerns.map((concern, idx) => (
+                    <div key={idx} className="ml-cell-row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                      <Badge tone={concern.severity === 'high' ? 'danger' : 'warning'} dot>{words(concern.severity)}</Badge>
+                      <p>
+                        <b style={{ color: 'var(--fg1)', fontWeight: 600 }}>{words(concern.type)}.</b> {concern.description}
                       </p>
                     </div>
-                  )}
-
-                  {/* Action Taken or Record */}
-                  {fellowRiskHistory[0].action_taken ? (
-                    <div className="rounded-lg bg-green-50 border border-green-200 p-4">
-                      <p className="text-sm font-medium text-green-900">Action Taken</p>
-                      <p className="text-base text-green-700 capitalize">
-                        {fellowRiskHistory[0].action_taken.replace(/_/g, ' ')}
-                      </p>
-                      {fellowRiskHistory[0].actioned_at && (
-                        <p className="text-xs text-green-600 mt-1">
-                          Recorded: {new Date(fellowRiskHistory[0].actioned_at).toLocaleString()}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="rounded-lg bg-gray-50 border border-gray-200 p-4">
-                      <p className="text-sm font-medium text-gray-900 mb-2">Record Action Taken</p>
-                      <div className="flex gap-2">
-                        <select
-                          className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                          value={selectedAction}
-                          onChange={(e) => setSelectedAction(e.target.value)}
-                        >
-                          <option value="">Select action...</option>
-                          <option value="continue_monitoring">Continue Monitoring</option>
-                          <option value="scheduled_1_on_1">Scheduled 1-on-1</option>
-                          <option value="issued_warning">Issued Warning</option>
-                          <option value="final_warning">Final Warning</option>
-                          <option value="immediate_intervention">Immediate Intervention</option>
-                          <option value="referred_to_mentor">Referred to Mentor</option>
-                          <option value="no_action_needed">No Action Needed</option>
-                        </select>
-                        <Button
-                          size="sm"
-                          disabled={!selectedAction || recordingAction}
-                          onClick={handleRecordAction}
-                        >
-                          {recordingAction ? 'Saving...' : 'Record'}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
+                  ))}
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Risk Score History */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
-                  <Clock className="h-4 w-4" /> Risk Score History
-                </h4>
-                {fellowRiskHistory.length === 0 ? (
-                  <p className="text-sm text-gray-500">No risk assessment history.</p>
+            {/* Latest assessment: follow-up and action */}
+            {latest && (
+              <div className="ml-eval__block">
+                <h4>Latest assessment, week {latest.week}</h4>
+                {latest.recommended_action ? (
+                  <p>Who follows up: {followUp(latest.recommended_action)}.</p>
+                ) : null}
+                {latest.action_taken ? (
+                  <div className="ml-cell-row" style={{ marginTop: 8 }}>
+                    <AnimatedIcon name="check" size={16} label="Recorded" />
+                    <span style={{ fontSize: 14, color: 'var(--fg1)' }}>Action taken: {actionLabel(latest.action_taken)}</span>
+                    {latest.actioned_at ? (
+                      <span className="ml-num" style={{ fontSize: 12, color: 'var(--fg3)' }}>
+                        {new Date(latest.actioned_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    ) : null}
+                  </div>
                 ) : (
-                  <>
-                    {/* Bar chart */}
-                    <div className="flex items-end gap-2 h-28 mb-4">
-                      {[...fellowRiskHistory].reverse().map((assessment) => {
-                        const pct = assessment.risk_score * 100;
-                        const colors = RISK_COLORS[assessment.risk_level] || RISK_COLORS.on_track;
-                        return (
-                          <div key={assessment.id} className="flex-1 flex flex-col items-center justify-end h-full">
-                            <span className="text-xs font-semibold mb-1">{Math.round(pct)}</span>
-                            <div
-                              className={`w-full rounded-t ${colors.bar}`}
-                              style={{ height: `${Math.max(pct, 4)}%` }}
-                              title={`Week ${assessment.week}: ${Math.round(pct)} (${formatRiskLevel(assessment.risk_level)})`}
-                            />
-                            <span className="text-xs text-gray-500 mt-1">W{assessment.week}</span>
-                          </div>
-                        );
-                      })}
+                  <div className="ml-cell-row" style={{ alignItems: 'flex-end', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: 220 }}>
+                      <Select
+                        label="Record the action taken"
+                        value={selectedAction}
+                        onChange={(e) => setSelectedAction(e.target.value)}
+                        options={ACTION_OPTIONS}
+                      />
                     </div>
-
-                    {/* History list */}
-                    <div className="space-y-2">
-                      {fellowRiskHistory.map((assessment) => {
-                        const colors = RISK_COLORS[assessment.risk_level] || RISK_COLORS.on_track;
-                        return (
-                          <div key={assessment.id} className="flex items-center justify-between rounded-lg border p-3">
-                            <div className="flex items-center gap-3">
-                              <Badge variant="secondary">Week {assessment.week}</Badge>
-                              <Badge variant={colors.badge}>
-                                {formatRiskLevel(assessment.risk_level)}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <span className="text-sm font-semibold">{Math.round(assessment.risk_score * 100)}/100</span>
-                              {assessment.action_taken && (
-                                <Badge variant="success" className="capitalize text-xs">
-                                  {assessment.action_taken.replace(/_/g, ' ')}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </>
+                    <Button disabled={!selectedAction} loading={recordingAction} onClick={handleRecordAction}>
+                      Record Action
+                    </Button>
+                  </div>
                 )}
               </div>
+            )}
 
-              <div className="flex justify-end pt-4 border-t">
-                <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>Close</Button>
-              </div>
+            {/* History */}
+            <div className="ml-eval__block">
+              <h4>Score history</h4>
+              {fellowRiskHistory.length === 0 ? (
+                <p>No risk assessments have been recorded for this fellow.</p>
+              ) : (
+                <div className="ml-stack" style={{ gap: 16, marginTop: 8 }}>
+                  {history.length > 1 ? (
+                    <LineChart
+                      labels={history.map((a) => `W${a.week}`)}
+                      series={[{ name: 'Score', values: history.map((a) => Math.round(a.risk_score * 100)) }]}
+                      max={100}
+                      ticks={4}
+                      height={150}
+                      label="Risk score by week"
+                    />
+                  ) : null}
+                  <Timeline
+                    items={fellowRiskHistory.map((a) => ({
+                      title: `Week ${a.week}: ${riskLabel(a.risk_level)}`,
+                      time: day(a.assessed_at),
+                      body: `Score ${Math.round(a.risk_score * 100)} / 100.${a.recommended_action ? ` ${followUp(a.recommended_action)}.` : ''}`,
+                      meta: a.action_taken ? `Action taken: ${actionLabel(a.action_taken)}` : undefined,
+                      icon: a.action_taken ? 'check' : 'activity',
+                      tone: TIMELINE_TONE[a.risk_level],
+                    }))}
+                  />
+                </div>
+              )}
             </div>
-          ) : null}
-        </Modal>
-      </div>
+          </div>
+        ) : null}
+      </Modal>
     </AppLayout>
   );
 }

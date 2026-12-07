@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+body { padding: 0; background: var(--bg); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; min-height: 100%; }
+.cell { padding: 32px 28px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+.cell.light { background: var(--mtl-paper); }
+.cell.dark { background: #23292E; color: #FBF6EE; }
+.cell img { max-width: 220px; height: auto; }
+.cap { font-family: var(--font-mono); font-size: 10px; color: var(--fg3); }
+.dark .cap { color: rgba(251,246,238,.55); }
+.label { font-family: var(--font-sans); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mtl-clay-500); }
+.dark .label { color: var(--mtl-amber-300); }
+</style>
+<div class="row">
+  <div class="cell light">
+    <div class="label">On paper</div>
+    <img src="../assets/mentorled-logo.svg" alt="Mentorled">
+    <div class="cap">mentorled-logo.svg · default · 361×48</div>
+  </div>
+  <div class="cell dark">
+    <div class="label">On ink</div>
+    <img src="../assets/Logo_white.svg" alt="Mentorled">
+    <div class="cap">Logo_white.svg · for dark surfaces</div>
+  </div>
+</div>

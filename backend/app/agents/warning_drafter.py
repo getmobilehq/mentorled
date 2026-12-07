@@ -1,5 +1,7 @@
 """Warning Message Drafter using Claude AI."""
+import asyncio
 import os
+from app.config import settings
 import json
 import re
 from typing import Dict, Any
@@ -17,7 +19,7 @@ class WarningDrafter:
 
     def __init__(self):
         self.client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-        self.model = "claude-sonnet-4-20250514"
+        self.model = settings.DEFAULT_MODEL
 
     async def draft_warning(self, warning_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -47,7 +49,7 @@ class WarningDrafter:
 
     def _get_first_warning_prompt(self) -> str:
         """System prompt for first warning."""
-        return """You are an empathetic program manager drafting a FIRST warning to a fellow in a work experience program.
+        return """You are an empathetic program manager drafting a FIRST warning to a fellow in a work experience program. Refer to the person by name or as "they"; never infer gender from a name.
 
 TONE AND APPROACH:
 - Supportive and constructive, not punitive
@@ -107,7 +109,7 @@ Respond ONLY with valid JSON (no markdown, no code blocks):
 
     def _get_final_warning_prompt(self) -> str:
         """System prompt for final warning."""
-        return """You are an empathetic program manager drafting a FINAL warning to a fellow in a work experience program.
+        return """You are an empathetic program manager drafting a FINAL warning to a fellow in a work experience program. Refer to the person by name or as "they"; never infer gender from a name.
 
 This is more serious than a first warning. The fellow has already received a first warning and has not adequately improved.
 
@@ -234,7 +236,8 @@ Provide your draft in the required JSON format."""
 
     async def _call_claude(self, system_prompt: str, user_prompt: str) -> str:
         """Call Claude API and return response text."""
-        message = self.client.messages.create(
+        message = await asyncio.to_thread(
+            self.client.messages.create,
             model=self.model,
             max_tokens=3000,
             temperature=0.4,  # Balanced for empathetic but consistent tone

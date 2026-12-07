@@ -1,21 +1,30 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge, getStatusBadgeVariant } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useToast } from '@/components/ui/Toast';
 import { ConfirmDelete } from '@/components/ui/ConfirmDelete';
 import { teamsAPI, cohortsAPI, fellowsAPI } from '@/lib/api';
-import {
-  Users, Plus, Pencil, ExternalLink, UserPlus, UserMinus,
-  Repeat, MessageSquare, Github, Trash2,
-} from 'lucide-react';
 import type { Cohort, Fellow } from '@/types';
+import { trackLabel, words } from '@/lib/labels';
+import {
+  AnimatedIcon,
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  Icon,
+  IconButton,
+  Metric,
+  PageHeader,
+  Section,
+  Select,
+  StatusBadge,
+  SubmissionLink,
+  TextField,
+} from '@/components/mentorled';
 
 interface TeamData {
   id: string;
@@ -50,11 +59,10 @@ interface MentorOption {
   stack: string;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  forming: 'bg-yellow-50 border-yellow-300',
-  active: 'bg-green-50 border-green-300',
-  completed: 'bg-blue-50 border-blue-300',
-};
+/** Team status in words; forming reads as pending. */
+function TeamStatus({ status }: { status: string }) {
+  return <StatusBadge status={status === 'forming' ? 'pending' : status} label={words(status)} />;
+}
 
 export default function TeamsPage() {
   const { toast, confirm } = useToast();
@@ -257,391 +265,332 @@ export default function TeamsPage() {
     );
   }
 
+  const selectedCohort = cohorts.find(c => c.id === selectedCohortId);
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Teams</h1>
-            <p className="mt-2 text-gray-600">
-              Manage fellowship teams, assign fellows and mentors
-            </p>
-          </div>
-          <Button onClick={handleOpenCreate}>
-            <Plus className="mr-1 h-4 w-4" /> Create Team
-          </Button>
-        </div>
-
-        {/* Filters & Stats */}
-        <div className="flex flex-wrap gap-4 items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cohort</label>
-            <select
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+      <PageHeader
+        title="Teams"
+        description="Form the product teams for a cohort, give each a brief and a mentor, and assign its fellows."
+        meta={selectedCohort ? selectedCohort.name : undefined}
+        actions={
+          <div className="flex flex-wrap items-end gap-3">
+            <Select
+              label="Cohort"
               value={selectedCohortId}
               onChange={(e) => setSelectedCohortId(e.target.value)}
             >
               {cohorts.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </select>
+            </Select>
+            <Button iconLeft="plus" onClick={handleOpenCreate}>Create Team</Button>
           </div>
-          <div className="flex gap-6 ml-auto text-sm">
-            <div className="text-center">
-              <p className="text-gray-500">Teams</p>
-              <p className="text-xl font-bold text-gray-900">{teams.length}</p>
-            </div>
-            <div className="text-center">
-              <p className="text-gray-500">Active</p>
-              <p className="text-xl font-bold text-green-600">{activeTeams}</p>
-            </div>
-            <div className="text-center">
-              <p className="text-gray-500">Fellows</p>
-              <p className="text-xl font-bold text-blue-600">{totalMembers}</p>
-            </div>
-          </div>
+        }
+      />
+
+      {teams.length > 0 && (
+        <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+          <Metric label="Teams" value={teams.length} note={`${activeTeams} active`} />
+          <Metric label="Fellows on teams" value={totalMembers} />
+          <Metric label="Sprints" value={teams.reduce((sum, t) => sum + t.sprint_count, 0)} note="Across every team in this cohort" />
         </div>
+      )}
 
-        {/* Team Cards */}
-        {teams.length === 0 ? (
-          <Card>
-            <div className="py-12 text-center">
-              <Users className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">No teams yet</h3>
-              <p className="mt-1 text-sm text-gray-500">Create a team to get started.</p>
-            </div>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {teams.map((team) => (
-              <Card
-                key={team.id}
-                className={`border-2 cursor-pointer hover:shadow-md transition-shadow ${STATUS_COLORS[team.status] || 'border-gray-200'}`}
-                onClick={() => handleViewTeam(team)}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900">{team.name}</h3>
-                    {team.brief_title && (
-                      <p className="text-sm text-gray-600">{team.brief_title}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={getStatusBadgeVariant(team.status)}>
-                      {team.status}
-                    </Badge>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleOpenEdit(team); }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      aria-label={`Edit ${team.name}`}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setDeletingTeam(team); }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      aria-label={`Delete ${team.name}`}
-                      title="Delete team"
-                      className="text-gray-400 transition-colors hover:text-rose-600 dark:hover:text-rose-400"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+      {/* Team Cards */}
+      {teams.length === 0 ? (
+        <Section>
+          <EmptyState
+            icon="users"
+            title="No teams yet"
+            action={<Button variant="secondary" iconLeft="plus" onClick={handleOpenCreate}>Create Team</Button>}
+          >
+            {selectedCohort ? `${selectedCohort.name} has no teams. Create one, then assign fellows to it.` : 'Create a team to get started.'}
+          </EmptyState>
+        </Section>
+      ) : (
+        <div className="ml-grid" style={{ ['--min' as string]: '300px' }}>
+          {teams.map((team) => (
+            <article
+              key={team.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${team.name}`}
+              className="ml-card app-card is-clickable flex flex-col gap-4"
+              onClick={() => handleViewTeam(team)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleViewTeam(team); }
+              }}
+            >
+              <header className="flex items-start justify-between gap-3">
+                <div style={{ minWidth: 0 }}>
+                  <h3 className="ml-card__title">{team.name}</h3>
+                  {team.brief_title && (
+                    <p className="text-sm" style={{ margin: '2px 0 0', color: 'var(--fg2)' }}>{team.brief_title}</p>
+                  )}
                 </div>
+                <TeamStatus status={team.status} />
+              </header>
 
-                {team.brief_description && (
-                  <p className="text-sm text-gray-500 mb-3 line-clamp-2">{team.brief_description}</p>
+              {team.brief_description && (
+                <p className="ml-card__text line-clamp-2" style={{ margin: 0 }}>{team.brief_description}</p>
+              )}
+
+              <div className="ml-cell-row text-sm" style={{ color: 'var(--fg2)' }}>
+                <span><b className="ml-num" style={{ color: 'var(--fg1)' }}>{team.member_count}</b> {team.member_count === 1 ? 'member' : 'members'}</span>
+                <span aria-hidden="true">·</span>
+                <span><b className="ml-num" style={{ color: 'var(--fg1)' }}>{team.sprint_count}</b> {team.sprint_count === 1 ? 'sprint' : 'sprints'}</span>
+              </div>
+
+              <div className="ml-tags">
+                <Badge tone="neutral">
+                  <Icon name="user" size={14} /> {team.mentor_name || 'No mentor'}
+                </Badge>
+                {team.slack_channel && (
+                  <Badge tone="neutral" mono>
+                    <Icon name="message" size={14} /> {team.slack_channel}
+                  </Badge>
                 )}
-
-                <div className="grid grid-cols-3 gap-2 text-center text-sm mb-3">
-                  <div className="rounded-lg bg-white/60 p-2">
-                    <p className="text-lg font-bold text-gray-900">{team.member_count}</p>
-                    <p className="text-xs text-gray-500">Members</p>
-                  </div>
-                  <div className="rounded-lg bg-white/60 p-2">
-                    <p className="text-lg font-bold text-gray-900">{team.sprint_count}</p>
-                    <p className="text-xs text-gray-500">Sprints</p>
-                  </div>
-                  <div className="rounded-lg bg-white/60 p-2">
-                    <p className="text-lg font-bold text-gray-900">
-                      {team.mentor_name ? '1' : '0'}
-                    </p>
-                    <p className="text-xs text-gray-500">Mentor</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2 text-xs">
-                  {team.mentor_name && (
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-purple-100 text-purple-700">
-                      <Users className="h-3 w-3" /> {team.mentor_name}
-                    </span>
-                  )}
-                  {team.slack_channel && (
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-                      <MessageSquare className="h-3 w-3" /> {team.slack_channel}
-                    </span>
-                  )}
-                  {team.github_repo && (
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-gray-100 text-gray-700">
-                      <Github className="h-3 w-3" /> Repo
-                    </span>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {/* Delete Confirmation */}
-        <ConfirmDelete
-          open={!!deletingTeam}
-          onOpenChange={(o) => { if (!o) setDeletingTeam(null); }}
-          entity="team"
-          name={deletingTeam?.name}
-          details={
-            deletingTeam
-              ? `Its ${deletingTeam.member_count} fellow${deletingTeam.member_count === 1 ? '' : 's'} will be unassigned (not deleted). The team's ${deletingTeam.sprint_count} sprint${deletingTeam.sprint_count === 1 ? '' : 's'} and their meetings will be deleted.`
-              : undefined
-          }
-          onConfirm={() => teamsAPI.delete(deletingTeam!.id)}
-          onDeleted={() => {
-            toast(`Team "${deletingTeam?.name}" deleted.`, 'success');
-            setDeletingTeam(null);
-            fetchTeams();
-          }}
-        />
-
-        {/* Create/Edit Modal */}
-        <Modal
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-          title={editingTeam ? 'Edit Team' : 'Create Team'}
-          size="lg"
-        >
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Team Name *</label>
-              <input
-                type="text"
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                value={form.name}
-                onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
-                placeholder="e.g. Team Alpha"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Brief Title</label>
-                <input
-                  type="text"
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={form.brief_title}
-                  onChange={(e) => setForm(prev => ({ ...prev, brief_title: e.target.value }))}
-                  placeholder="Project title"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Mentor</label>
-                <select
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={form.mentor_id}
-                  onChange={(e) => setForm(prev => ({ ...prev, mentor_id: e.target.value }))}
-                >
-                  <option value="">No mentor assigned</option>
-                  {mentors.map(m => (
-                    <option key={m.id} value={m.id}>{m.name} ({m.stack})</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Brief Description</label>
-              <textarea
-                rows={3}
-                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                value={form.brief_description}
-                onChange={(e) => setForm(prev => ({ ...prev, brief_description: e.target.value }))}
-                placeholder="What is this team working on?"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Slack Channel</label>
-                <input
-                  type="text"
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={form.slack_channel}
-                  onChange={(e) => setForm(prev => ({ ...prev, slack_channel: e.target.value }))}
-                  placeholder="#team-alpha"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">GitHub Repo</label>
-                <input
-                  type="url"
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={form.github_repo}
-                  onChange={(e) => setForm(prev => ({ ...prev, github_repo: e.target.value }))}
-                  placeholder="https://github.com/org/repo"
-                />
-              </div>
-            </div>
-
-            {!editingTeam && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Cohort</label>
-                <select
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
-                  value={form.cohort_id}
-                  onChange={(e) => setForm(prev => ({ ...prev, cohort_id: e.target.value }))}
-                >
-                  {cohorts.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-              <Button onClick={handleSave} disabled={saving || !form.name}>
-                {saving ? 'Saving...' : (editingTeam ? 'Save Changes' : 'Create Team')}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-
-        {/* Team Detail Modal */}
-        <Modal
-          open={detailModalOpen}
-          onOpenChange={setDetailModalOpen}
-          title={teamDetail ? teamDetail.name : 'Team Detail'}
-          size="lg"
-        >
-          {loadingDetail ? (
-            <div className="py-8 text-center text-gray-500">Loading team details...</div>
-          ) : teamDetail ? (
-            <div className="space-y-5 max-h-[70vh] overflow-y-auto">
-              {/* Header */}
-              <div className="rounded-lg bg-gray-50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-lg font-semibold text-gray-900">{teamDetail.name}</p>
-                    {teamDetail.brief_title && <p className="text-sm text-gray-600">{teamDetail.brief_title}</p>}
-                    {teamDetail.brief_description && (
-                      <p className="text-sm text-gray-500 mt-1">{teamDetail.brief_description}</p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <Badge variant={getStatusBadgeVariant(teamDetail.status)} className="text-sm">
-                      {teamDetail.status}
-                    </Badge>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-3 mt-3 text-sm">
-                  {teamDetail.mentor_name && (
-                    <span className="text-purple-700">Mentor: {teamDetail.mentor_name}</span>
-                  )}
-                  {teamDetail.slack_channel && (
-                    <span className="text-blue-600">{teamDetail.slack_channel}</span>
-                  )}
-                  {teamDetail.github_repo && (
-                    <a href={teamDetail.github_repo} target="_blank" rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 flex items-center gap-1">
-                      <ExternalLink className="h-3 w-3" /> GitHub
-                    </a>
-                  )}
-                  <span className="text-gray-500">{teamDetail.sprint_count} sprints</span>
-                </div>
-              </div>
-
-              {/* Members Table */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-gray-900">Members ({teamDetail.members.length})</h4>
-                </div>
-                {teamDetail.members.length === 0 ? (
-                  <p className="text-sm text-gray-500">No members assigned yet.</p>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">-</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {teamDetail.members.map((member) => (
-                        <TableRow key={member.id}>
-                          <TableCell>
-                            <div>
-                              <p className="font-medium text-gray-900">{member.name}</p>
-                              <p className="text-xs text-gray-500">{member.email}</p>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="capitalize">{member.role.replace(/_/g, ' ')}</Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={getStatusBadgeVariant(member.status)}>{member.status}</Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button size="sm" variant="ghost" onClick={() => handleRemoveFellow(member.id)}>
-                              <UserMinus className="h-4 w-4 text-red-500" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                {team.github_repo && (
+                  <Badge tone="neutral">
+                    <Icon name="code" size={14} /> Repository
+                  </Badge>
                 )}
               </div>
 
-              {/* Assign Fellow */}
-              {unassignedFellows.length > 0 && (
-                <div className="rounded-lg border border-dashed border-gray-300 p-4">
-                  <p className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
-                    <UserPlus className="h-4 w-4" /> Assign Fellow to Team
-                  </p>
-                  <div className="flex gap-2">
-                    <select
-                      className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+              <footer className="mt-auto flex items-center justify-end gap-1" style={{ borderTop: '1px solid var(--border-soft)', paddingTop: 'var(--space-3)' }}>
+                <IconButton
+                  icon="pen"
+                  size="sm"
+                  label={`Edit ${team.name}`}
+                  onClick={(e) => { e.stopPropagation(); handleOpenEdit(team); }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
+                <IconButton
+                  icon="trash"
+                  size="sm"
+                  label={`Delete ${team.name}`}
+                  onClick={(e) => { e.stopPropagation(); setDeletingTeam(team); }}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
+      <ConfirmDelete
+        open={!!deletingTeam}
+        onOpenChange={(o) => { if (!o) setDeletingTeam(null); }}
+        entity="team"
+        name={deletingTeam?.name}
+        details={
+          deletingTeam
+            ? `Its ${deletingTeam.member_count} fellow${deletingTeam.member_count === 1 ? '' : 's'} will be unassigned (not deleted). The team's ${deletingTeam.sprint_count} sprint${deletingTeam.sprint_count === 1 ? '' : 's'} and their meetings will be deleted.`
+            : undefined
+        }
+        onConfirm={() => teamsAPI.delete(deletingTeam!.id)}
+        onDeleted={() => {
+          toast(`Team "${deletingTeam?.name}" deleted.`, 'success');
+          setDeletingTeam(null);
+          fetchTeams();
+        }}
+      />
+
+      {/* Create/Edit Modal */}
+      <Modal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title={editingTeam ? 'Edit Team' : 'Create Team'}
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleSave} loading={saving} disabled={!form.name}>
+              {editingTeam ? 'Save Changes' : 'Create Team'}
+            </Button>
+          </>
+        }
+      >
+        <div className="ml-stack" style={{ gap: 'var(--space-4)' }}>
+          <TextField
+            label="Team name"
+            required
+            value={form.name}
+            onChange={(e) => setForm(prev => ({ ...prev, name: e.target.value }))}
+            placeholder="For example, Team Alpha"
+          />
+
+          <div className="ml-grid" style={{ ['--min' as string]: '220px' }}>
+            <TextField
+              label="Brief title"
+              value={form.brief_title}
+              onChange={(e) => setForm(prev => ({ ...prev, brief_title: e.target.value }))}
+              placeholder="Project title"
+            />
+            <Select
+              label="Mentor"
+              value={form.mentor_id}
+              onChange={(e) => setForm(prev => ({ ...prev, mentor_id: e.target.value }))}
+            >
+              <option value="">No mentor assigned</option>
+              {mentors.map(m => (
+                <option key={m.id} value={m.id}>{m.name} ({m.stack})</option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="ml-field">
+            <label className="ml-field__label" htmlFor="team-brief-description">Brief description</label>
+            <textarea
+              id="team-brief-description"
+              className="ml-input"
+              rows={3}
+              value={form.brief_description}
+              onChange={(e) => setForm(prev => ({ ...prev, brief_description: e.target.value }))}
+              placeholder="What is this team working on?"
+            />
+          </div>
+
+          <div className="ml-grid" style={{ ['--min' as string]: '220px' }}>
+            <TextField
+              label="Slack channel"
+              value={form.slack_channel}
+              onChange={(e) => setForm(prev => ({ ...prev, slack_channel: e.target.value }))}
+              placeholder="#team-alpha"
+            />
+            <TextField
+              label="GitHub repository"
+              type="url"
+              value={form.github_repo}
+              onChange={(e) => setForm(prev => ({ ...prev, github_repo: e.target.value }))}
+              placeholder="https://github.com/org/repo"
+            />
+          </div>
+
+          {!editingTeam && (
+            <Select
+              label="Cohort"
+              value={form.cohort_id}
+              onChange={(e) => setForm(prev => ({ ...prev, cohort_id: e.target.value }))}
+            >
+              {cohorts.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Select>
+          )}
+        </div>
+      </Modal>
+
+      {/* Team Detail Modal */}
+      <Modal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        title={teamDetail ? teamDetail.name : 'Team'}
+        size="lg"
+        footer={<Button variant="secondary" onClick={() => setDetailModalOpen(false)}>Close</Button>}
+      >
+        {loadingDetail ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm" style={{ color: 'var(--fg3)' }}>
+            <AnimatedIcon name="loader" size={18} label="Loading team" />
+            Loading team
+          </div>
+        ) : teamDetail ? (
+          <div className="ml-stack">
+            {/* Overview */}
+            <div className="ml-stack" style={{ gap: 'var(--space-3)' }}>
+              <div className="flex items-start justify-between gap-3">
+                <div style={{ minWidth: 0 }}>
+                  {teamDetail.brief_title && <p className="text-sm" style={{ margin: 0, color: 'var(--fg1)', fontWeight: 500 }}>{teamDetail.brief_title}</p>}
+                  {teamDetail.brief_description && (
+                    <p className="text-sm" style={{ margin: '4px 0 0', color: 'var(--fg2)' }}>{teamDetail.brief_description}</p>
+                  )}
+                </div>
+                <TeamStatus status={teamDetail.status} />
+              </div>
+              <div className="ml-tags">
+                <Badge tone="neutral"><Icon name="user" size={14} /> {teamDetail.mentor_name ? `Mentor: ${teamDetail.mentor_name}` : 'No mentor'}</Badge>
+                {teamDetail.slack_channel && <Badge tone="neutral" mono><Icon name="message" size={14} /> {teamDetail.slack_channel}</Badge>}
+                <Badge tone="neutral" mono>{teamDetail.sprint_count} {teamDetail.sprint_count === 1 ? 'sprint' : 'sprints'}</Badge>
+              </div>
+              {teamDetail.github_repo && <SubmissionLink url={teamDetail.github_repo} title="Team repository" />}
+            </div>
+
+            {/* Members */}
+            <Section title="Members" description={`${teamDetail.members.length} ${teamDetail.members.length === 1 ? 'fellow' : 'fellows'}`} flush={teamDetail.members.length > 0}>
+              {teamDetail.members.length === 0 ? (
+                <EmptyState icon="users" title="No members yet">
+                  Assign fellows from this cohort below.
+                </EmptyState>
+              ) : (
+                <DataTable
+                  rows={teamDetail.members}
+                  search={false}
+                  pageSize={20}
+                  columns={[
+                    {
+                      key: 'name',
+                      label: 'Name',
+                      sortable: true,
+                      render: (m: TeamDetail['members'][number]) => (
+                        <span className="ml-cell">
+                          <b>{m.name}</b>
+                          {m.email ? <small>{m.email}</small> : null}
+                        </span>
+                      ),
+                    },
+                    { key: 'role', label: 'Track', sortable: true, render: (m: TeamDetail['members'][number]) => trackLabel(m.role) },
+                    { key: 'status', label: 'Status', sortable: true, render: (m: TeamDetail['members'][number]) => <StatusBadge status={m.status} label={words(m.status)} /> },
+                    {
+                      key: 'actions',
+                      label: 'Actions',
+                      actions: true,
+                      align: 'right' as const,
+                      export: false as const,
+                      render: (m: TeamDetail['members'][number]) => (
+                        <IconButton icon="minus" size="sm" label={`Remove ${m.name} from the team`} onClick={() => handleRemoveFellow(m.id)} />
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Section>
+
+            {/* Assign Fellow */}
+            {unassignedFellows.length > 0 && (
+              <Section title="Assign Fellow" description={`${unassignedFellows.length} ${unassignedFellows.length === 1 ? 'fellow in this cohort is' : 'fellows in this cohort are'} not on a team`}>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <Select
+                      label="Fellow"
                       value={assignFellowId}
                       onChange={(e) => setAssignFellowId(e.target.value)}
                     >
-                      <option value="">Select a fellow...</option>
+                      <option value="">Select a fellow</option>
                       {unassignedFellows.map(f => (
                         <option key={f.id} value={f.id}>
-                          {f.name} ({f.role.replace(/_/g, ' ')})
+                          {f.name} ({trackLabel(f.role)})
                         </option>
                       ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      disabled={!assignFellowId || assigning}
-                      onClick={handleAssignFellow}
-                    >
-                      {assigning ? 'Assigning...' : 'Assign'}
-                    </Button>
+                    </Select>
                   </div>
+                  <Button
+                    variant="secondary"
+                    iconLeft="plus"
+                    disabled={!assignFellowId}
+                    loading={assigning}
+                    onClick={handleAssignFellow}
+                  >
+                    Assign
+                  </Button>
                 </div>
-              )}
-
-              <div className="flex justify-end pt-4 border-t">
-                <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>Close</Button>
-              </div>
-            </div>
-          ) : null}
-        </Modal>
-      </div>
+              </Section>
+            )}
+          </div>
+        ) : null}
+      </Modal>
     </AppLayout>
   );
 }

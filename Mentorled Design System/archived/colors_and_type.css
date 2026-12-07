@@ -1,0 +1,281 @@
+/* =========================================================
+   Mentorled Design System — Colors & Type
+   Vibrant. Warm. Hands-on. Built for the long climb.
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* =====================================================
+     COLOR — Base palette
+     The Mentorled logo green stays the anchor; we warm
+     the rest of the system around it with terracotta,
+     amber, and a cream paper background.
+     ===================================================== */
+
+  /* Primary — Grow Green (from logo, brightened) */
+  --mtl-green-50:  #ECFAEE;
+  --mtl-green-100: #D2F2D8;
+  --mtl-green-200: #A6E5B1;
+  --mtl-green-300: #7AD78B;
+  --mtl-green-400: #67C471;   /* brand: logo green */
+  --mtl-green-500: #3FAE57;   /* primary action */
+  --mtl-green-600: #2E8F43;
+  --mtl-green-700: #226C33;
+  --mtl-green-800: #154822;
+  --mtl-green-900: #0C2A14;
+
+  /* Accent — Sunset Terracotta (warmth, energy) */
+  --mtl-clay-50:   #FDEFEA;
+  --mtl-clay-100:  #FAD9CE;
+  --mtl-clay-200:  #F4B39E;
+  --mtl-clay-300:  #ED8C6E;
+  --mtl-clay-400:  #E76F51;   /* accent */
+  --mtl-clay-500:  #D8543A;
+  --mtl-clay-600:  #B23D27;
+  --mtl-clay-700:  #862C1B;
+  --mtl-clay-800:  #571B11;
+
+  /* Highlight — Honey Amber (achievements, badges) */
+  --mtl-amber-50:  #FFF6E6;
+  --mtl-amber-100: #FEE9BE;
+  --mtl-amber-200: #FCD583;
+  --mtl-amber-300: #F8BF4D;
+  --mtl-amber-400: #F4A828;   /* highlight */
+  --mtl-amber-500: #D8881A;
+  --mtl-amber-600: #A66312;
+  --mtl-amber-700: #71430A;
+
+  /* Calm — Slate Indigo (links, secondary) */
+  --mtl-indigo-50:  #EEF0FB;
+  --mtl-indigo-100: #D5DAF3;
+  --mtl-indigo-200: #ADB6E5;
+  --mtl-indigo-300: #7E8AD0;
+  --mtl-indigo-400: #5B68B8;
+  --mtl-indigo-500: #3F4C99;
+  --mtl-indigo-600: #2E3879;
+  --mtl-indigo-700: #1F2657;
+
+  /* Ink & Paper — warm neutrals (not pure greys) */
+  --mtl-paper:      #FBF6EE;   /* cream page background */
+  --mtl-paper-2:    #F4ECDE;   /* surface raise 1 */
+  --mtl-paper-3:    #ECE0CC;   /* surface raise 2 */
+  --mtl-line:       #E3D6BF;   /* hairline on cream */
+  --mtl-line-soft:  #EFE6D2;
+  --mtl-white:      #FFFFFF;
+
+  --mtl-ink-900:    #1B2226;   /* primary text — near-black with green-cool undertone */
+  --mtl-ink-800:    #23292E;   /* logo dark */
+  --mtl-ink-700:    #3A4148;
+  --mtl-ink-600:    #545C64;
+  --mtl-ink-500:    #6F7780;   /* tertiary text */
+  --mtl-ink-400:    #8F97A0;
+  --mtl-ink-300:    #B6BCC3;
+  --mtl-ink-200:    #D4D9DE;
+  --mtl-ink-100:    #E9ECEF;
+
+  /* =====================================================
+     SEMANTIC color tokens — use these in components
+     ===================================================== */
+
+  /* Background & surface */
+  --bg:             var(--mtl-paper);
+  --bg-raised:      var(--mtl-white);
+  --bg-sunken:      var(--mtl-paper-2);
+  --bg-inverse:     var(--mtl-ink-900);
+  --bg-brand:       var(--mtl-green-500);
+  --bg-brand-soft:  var(--mtl-green-50);
+  --bg-warm:        #FFF1E2;            /* warm wash */
+
+  /* Foreground (text) */
+  --fg1:            var(--mtl-ink-900);  /* primary */
+  --fg2:            var(--mtl-ink-700);  /* secondary */
+  --fg3:            var(--mtl-ink-500);  /* tertiary / captions */
+  --fg-on-brand:    var(--mtl-white);
+  --fg-on-warm:     var(--mtl-clay-700);
+  --fg-inverse:     var(--mtl-paper);
+
+  /* Borders & dividers */
+  --border:         var(--mtl-line);
+  --border-soft:    var(--mtl-line-soft);
+  --border-strong:  var(--mtl-ink-300);
+  --border-brand:   var(--mtl-green-500);
+
+  /* Action / link */
+  --link:           var(--mtl-green-600);
+  --link-hover:     var(--mtl-green-700);
+  --accent:         var(--mtl-clay-400);
+  --accent-hover:   var(--mtl-clay-500);
+
+  /* Status */
+  --success:        var(--mtl-green-500);
+  --success-bg:     var(--mtl-green-50);
+  --warning:        var(--mtl-amber-400);
+  --warning-bg:     var(--mtl-amber-50);
+  --danger:         #C8412C;
+  --danger-bg:      #FDECE7;
+  --info:           var(--mtl-indigo-500);
+  --info-bg:        var(--mtl-indigo-50);
+
+  /* Focus ring */
+  --focus-ring:     0 0 0 3px rgba(63, 174, 87, 0.35);
+
+  /* =====================================================
+     SHADOWS — soft, warm, never blue-black
+     ===================================================== */
+  --shadow-xs:  0 1px 2px rgba(60, 38, 18, 0.06);
+  --shadow-sm:  0 2px 4px rgba(60, 38, 18, 0.07), 0 1px 2px rgba(60, 38, 18, 0.04);
+  --shadow-md:  0 8px 18px -6px rgba(60, 38, 18, 0.12), 0 2px 4px rgba(60, 38, 18, 0.05);
+  --shadow-lg:  0 20px 40px -12px rgba(60, 38, 18, 0.18), 0 4px 8px rgba(60, 38, 18, 0.06);
+  --shadow-xl:  0 32px 64px -16px rgba(60, 38, 18, 0.22);
+  --shadow-press: inset 0 2px 4px rgba(60, 38, 18, 0.08);
+
+  /* =====================================================
+     RADII — generous, friendly, never pill-on-everything
+     ===================================================== */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+  --radius-pill: 999px;
+
+  /* =====================================================
+     SPACING — 4px base, generous on the upper end
+     ===================================================== */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* =====================================================
+     MOTION — calm easing, never bouncy
+     ===================================================== */
+  --ease-out:  cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in:   cubic-bezier(0.55, 0, 0.85, 0.4);
+  --ease-std:  cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 560ms;
+
+  /* =====================================================
+     TYPOGRAPHY — base fonts
+     Display  : Fraunces (warm slab-ish serif) — for hero & section heads
+     UI / Body: Plus Jakarta Sans — geometric humanist, very legible
+     Mono     : JetBrains Mono — for code, dashboards, sprint counters
+     ===================================================== */
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-sans:    "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (rem) — minor third, mobile-first */
+  --fs-xs:   0.75rem;   /* 12 */
+  --fs-sm:   0.875rem;  /* 14 */
+  --fs-base: 1rem;      /* 16 */
+  --fs-md:   1.125rem;  /* 18 */
+  --fs-lg:   1.25rem;   /* 20 */
+  --fs-xl:   1.5rem;    /* 24 */
+  --fs-2xl:  1.875rem;  /* 30 */
+  --fs-3xl:  2.25rem;   /* 36 */
+  --fs-4xl:  3rem;      /* 48 */
+  --fs-5xl:  3.75rem;   /* 60 */
+  --fs-6xl:  4.75rem;   /* 76 */
+
+  --lh-tight:   1.1;
+  --lh-snug:    1.25;
+  --lh-normal:  1.5;
+  --lh-relaxed: 1.65;
+}
+
+/* =========================================================
+   SEMANTIC TYPE — drop these classes anywhere
+   ========================================================= */
+html { color-scheme: light; }
+body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  color: var(--fg1);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.h-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 5vw + 1rem, var(--fs-6xl));
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  font-variation-settings: "SOFT" 50, "opsz" 144;
+  text-wrap: balance;
+}
+.h1 {
+  font-family: var(--font-display);
+  font-size: var(--fs-4xl);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.015em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.h2 {
+  font-family: var(--font-display);
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-snug);
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.h3 {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-snug);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+.h4 {
+  font-family: var(--font-sans);
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+  font-weight: 600;
+}
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mtl-clay-500);
+}
+.lead {
+  font-size: var(--fs-md);
+  line-height: var(--lh-relaxed);
+  color: var(--fg2);
+  text-wrap: pretty;
+}
+.p, p {
+  font-size: var(--fs-base);
+  line-height: var(--lh-relaxed);
+  color: var(--fg2);
+  text-wrap: pretty;
+}
+.small { font-size: var(--fs-sm); color: var(--fg3); }
+.caption { font-size: var(--fs-xs); color: var(--fg3); letter-spacing: 0.02em; }
+.code, code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--mtl-paper-2);
+  padding: 0.1em 0.4em;
+  border-radius: var(--radius-xs);
+  color: var(--mtl-ink-800);
+}

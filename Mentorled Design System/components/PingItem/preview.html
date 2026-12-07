@@ -1,0 +1,16 @@
+<!-- @dsCard group="Data display" height=200 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PingItem — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv', style: { maxWidth: 440 } }, h('div', { className: 'ml-card' },
+  h(M.PingItem, { name: 'Adaeze Okonkwo', role: 'Engineering', text: 'Pushed comments on PR #142. Mostly nits, one architectural ask.', time: '12 min ago' }),
+  h(M.PingItem, { name: 'James Otieno', role: 'Product', text: 'Heads up, Friday demo moved to 4 PM. Bring the Loom.', time: '1h ago' }))));
+</script>
+</body>
+</html>

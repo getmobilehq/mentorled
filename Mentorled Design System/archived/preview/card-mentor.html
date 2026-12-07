@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+body { padding: 22px 24px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: #fff; border-radius: 18px; box-shadow: 0 2px 4px rgba(60,38,18,.07),0 1px 2px rgba(60,38,18,.04); padding: 20px; display: flex; gap: 14px; align-items: flex-start; }
+.av { width: 56px; height: 56px; border-radius: 999px; background: #FAD9CE; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 22px; font-weight: 600; color: #862C1B; flex: none; }
+.name { font-family: var(--font-sans); font-weight: 700; font-size: 16px; color: var(--fg1); }
+.role { font-family: var(--font-sans); font-size: 12px; color: var(--fg3); margin-bottom: 8px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tag { font-family: var(--font-sans); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #F4ECDE; color: #3A4148; }
+.stat { font-family: var(--font-mono); font-size: 11px; color: var(--fg3); }
+.star { color: #F4A828; }
+</style>
+<div class="grid">
+  <div class="card">
+    <div class="av" style="background:#A6E5B1; color:#154822">AO</div>
+    <div>
+      <div class="name">Adaeze Okonkwo</div>
+      <div class="role">Senior Engineer · ex-Stripe, ex-Paystack</div>
+      <div class="tags"><span class="tag">React</span><span class="tag">Node</span><span class="tag">System design</span></div>
+      <div class="stat"><span class="star">★</span> 4.9 · 28 mentees · 6 cohorts</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="av" style="background:#FCD583; color:#71430A">TO</div>
+    <div>
+      <div class="name">Tola Owolabi</div>
+      <div class="role">Product Manager · Flutterwave</div>
+      <div class="tags"><span class="tag">Agile</span><span class="tag">Discovery</span><span class="tag">Roadmaps</span></div>
+      <div class="stat"><span class="star">★</span> 4.8 · 14 mentees · 3 cohorts</div>
+    </div>
+  </div>
+</div>

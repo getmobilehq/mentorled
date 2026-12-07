@@ -58,9 +58,9 @@ async def run_auto_evaluation(submission_id: UUID):
             # Route to correct evaluator method by role
             evaluator = MicroshipEvaluator()
 
-            if applicant.role in ['frontend', 'backend', 'fullstack']:
+            if applicant.role in ['frontend', 'backend', 'fullstack', 'qa']:
                 evaluation = await evaluator.evaluate_code_submission(submission_data)
-            elif applicant.role in ['product', 'product_manager']:
+            elif applicant.role in ['product', 'product_manager', 'project_manager']:
                 evaluation = await evaluator.evaluate_prd_submission(submission_data)
             elif applicant.role in ['designer', 'product_designer']:
                 evaluation = await evaluator.evaluate_design_submission(submission_data)

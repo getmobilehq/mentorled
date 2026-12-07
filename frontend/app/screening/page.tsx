@@ -1,30 +1,48 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge, getStatusBadgeVariant } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { PageSkeleton } from '@/components/ui/Skeleton';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { applicantsAPI, screeningAPI, cohortsAPI, bulkAPI } from '@/lib/api';
+import { TRACK_LABEL, day, trackLabel, words } from '@/lib/labels';
 import {
-  Play,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
-  ExternalLink,
-  Search,
-  Users,
-  Zap,
-  Filter,
-  Clock,
-} from 'lucide-react';
+  Banner,
+  Button,
+  Chip,
+  DataTable,
+  EmptyState,
+  EvaluationResult,
+  Metric,
+  PageHeader,
+  Select,
+  StatusBadge,
+  SubmissionLink,
+} from '@/components/mentorled';
 import type { Applicant, Evaluation, Cohort, QueueStats } from '@/types';
 
 type StatusFilter = 'all' | 'applied' | 'screening' | 'eligible' | 'not_eligible' | 'accepted' | 'rejected';
+
+/** The screening rule: "eligible" if overall_score >= 65 (backend/app/agents/prompts/screening.py). */
+const ELIGIBILITY_THRESHOLD = 65;
+
+/** Applicant status as it reads in the screening queue. */
+const QUEUE_STATUS: Record<string, [string, string]> = {
+  applied: ['pending', 'Pending'],
+  screening: ['in_review', 'In review'],
+  eligible: ['eligible', 'Eligible'],
+  not_eligible: ['not_eligible', 'Not eligible'],
+  accepted: ['accepted', 'Accepted'],
+  rejected: ['rejected', 'Rejected'],
+};
+
+/** The evaluator's eligibility suggestion (eligible | not_eligible | review). */
+const SUGGESTION: Record<string, { status: string; label: string }> = {
+  eligible: { status: 'eligible', label: 'Eligible' },
+  not_eligible: { status: 'not_eligible', label: 'Not eligible' },
+  review: { status: 'in_review', label: 'Needs a closer review' },
+};
 
 export default function ScreeningPage() {
   const { toast, confirm } = useToast();
@@ -35,10 +53,10 @@ export default function ScreeningPage() {
   const [selectedEvaluation, setSelectedEvaluation] = useState<Evaluation | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedCohortId, setSelectedCohortId] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [batchEvaluating, setBatchEvaluating] = useState(false);
+  const [deciding, setDeciding] = useState<boolean | null>(null);
   const [queueStats, setQueueStats] = useState<QueueStats | null>(null);
 
   useEffect(() => {
@@ -89,6 +107,7 @@ export default function ScreeningPage() {
   const handleApprove = async (approved: boolean) => {
     if (!selectedEvaluation) return;
 
+    setDeciding(approved);
     try {
       await screeningAPI.approveEvaluation(
         selectedEvaluation.evaluation_id,
@@ -101,6 +120,8 @@ export default function ScreeningPage() {
     } catch (error) {
       console.error('Error approving evaluation:', error);
       toast('Failed to save decision. Please try again.', 'error');
+    } finally {
+      setDeciding(null);
     }
   };
 
@@ -108,7 +129,7 @@ export default function ScreeningPage() {
     const pending = applicants.filter(a => a.status === 'applied');
     if (pending.length === 0) return;
 
-    confirm(`Evaluate ${pending.length} pending applicants using AI?`, async () => {
+    confirm(`Evaluate ${pending.length} pending applications? Each one gets a suggested decision; a person still makes the final decision.`, async () => {
       setBatchEvaluating(true);
       try {
         const ids = pending.map(a => a.id);
@@ -125,7 +146,7 @@ export default function ScreeningPage() {
     });
   };
 
-  // Computed filtered applicants
+  // Status and role filters; the table's own search covers name and email
   const filteredApplicants = useMemo(() => {
     let filtered = applicants;
 
@@ -137,15 +158,8 @@ export default function ScreeningPage() {
       filtered = filtered.filter(a => a.role === selectedRole);
     }
 
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(a =>
-        a.name.toLowerCase().includes(q) || a.email.toLowerCase().includes(q)
-      );
-    }
-
     return filtered;
-  }, [applicants, statusFilter, selectedRole, searchQuery]);
+  }, [applicants, statusFilter, selectedRole]);
 
   // Stats
   const stats = useMemo(() => ({
@@ -160,32 +174,16 @@ export default function ScreeningPage() {
   const STATUS_FILTERS: { label: string; value: StatusFilter; count: number }[] = [
     { label: 'All', value: 'all', count: applicants.length },
     { label: 'Pending', value: 'applied', count: stats.pending },
-    { label: 'Screening', value: 'screening', count: stats.screening },
+    { label: 'In review', value: 'screening', count: stats.screening },
     { label: 'Eligible', value: 'eligible', count: stats.eligible },
-    { label: 'Not Eligible', value: 'not_eligible', count: stats.notEligible },
+    { label: 'Not eligible', value: 'not_eligible', count: stats.notEligible },
     { label: 'Accepted', value: 'accepted', count: stats.accepted },
     { label: 'Rejected', value: 'rejected', count: stats.rejected },
   ];
 
-  const ROLES = [
-    { label: 'All Roles', value: '' },
-    { label: 'Product Manager', value: 'product_manager' },
-    { label: 'Product Designer', value: 'product_designer' },
-    { label: 'Frontend', value: 'frontend' },
-    { label: 'Backend', value: 'backend' },
-    { label: 'QA', value: 'qa' },
-  ];
+  const ROLES = [{ label: 'All tracks', value: '' }, ...Object.entries(TRACK_LABEL).map(([value, label]) => ({ value, label }))];
 
-  const getEligibilityBadge = (status: string) => {
-    const map: Record<string, { variant: 'success' | 'warning' | 'danger' | 'info' | 'secondary'; label: string }> = {
-      eligible: { variant: 'success', label: 'Eligible' },
-      not_eligible: { variant: 'danger', label: 'Not Eligible' },
-      screening: { variant: 'info', label: 'In Review' },
-      accepted: { variant: 'success', label: 'Accepted' },
-      rejected: { variant: 'danger', label: 'Rejected' },
-    };
-    return map[status] || { variant: 'secondary' as const, label: status };
-  };
+  const evaluatedApplicant = selectedEvaluation ? applicants.find(a => a.id === selectedEvaluation.applicant_id) : undefined;
 
   if (loading) {
     return (
@@ -195,350 +193,244 @@ export default function ScreeningPage() {
     );
   }
 
+  const columns = [
+    {
+      key: 'name',
+      label: 'Applicant',
+      sortable: true,
+      render: (a: Applicant) => (
+        <span className="ml-cell">
+          <b>{a.name}</b>
+          <small>{a.email}</small>
+        </span>
+      ),
+      export: (a: Applicant) => `${a.name} <${a.email}>`,
+    },
+    { key: 'role', label: 'Track', sortable: true, render: (a: Applicant) => trackLabel(a.role), export: (a: Applicant) => trackLabel(a.role) },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (a: Applicant) => {
+        const s = QUEUE_STATUS[a.status];
+        return <StatusBadge status={s ? s[0] : a.status} label={s ? s[1] : words(a.status)} />;
+      },
+      export: (a: Applicant) => (QUEUE_STATUS[a.status]?.[1] || words(a.status)),
+    },
+    {
+      key: 'applied_at',
+      label: 'Applied',
+      sortable: true,
+      render: (a: Applicant) => <span className="ml-num">{day(a.applied_at)}</span>,
+      export: (a: Applicant) => day(a.applied_at),
+    },
+    {
+      key: 'links',
+      label: 'Submissions',
+      render: (a: Applicant) =>
+        a.portfolio_url || a.github_url ? (
+          <span className="ml-cell-row">
+            {a.portfolio_url && <SubmissionLink url={a.portfolio_url} compact />}
+            {a.github_url && <SubmissionLink url={a.github_url} compact />}
+          </span>
+        ) : (
+          <span style={{ color: 'var(--fg3)' }}>None</span>
+        ),
+      export: (a: Applicant) => [a.portfolio_url, a.github_url].filter(Boolean).join(' '),
+    },
+    {
+      label: 'Actions',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (a: Applicant) => {
+        const canEvaluate = a.status === 'applied' || a.status === 'screening';
+        return canEvaluate ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            iconLeft="zap"
+            loading={evaluating === a.id}
+            disabled={evaluating === a.id}
+            onClick={() => handleEvaluate(a.id)}
+          >
+            Evaluate
+          </Button>
+        ) : null;
+      },
+    },
+  ];
+
+  const suggestion = selectedEvaluation ? SUGGESTION[selectedEvaluation.eligibility || selectedEvaluation.outcome || ''] : undefined;
+  const suggestsEligible = suggestion?.status === 'eligible';
+  const suggestsNotEligible = suggestion?.status === 'not_eligible';
+  const score = selectedEvaluation ? Number(selectedEvaluation.overall_score ?? selectedEvaluation.weighted_score ?? 0) : 0;
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Page header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Screening Queue</h1>
-            <p className="mt-2 text-gray-600">
-              Review and evaluate applicants using AI-powered screening
-            </p>
-          </div>
-          {stats.pending > 0 && (
-            <Button
-              onClick={handleBatchEvaluate}
-              disabled={batchEvaluating}
-            >
-              {batchEvaluating ? (
-                'Evaluating...'
-              ) : (
-                <>
-                  <Zap className="mr-2 h-4 w-4" />
-                  Batch Evaluate ({stats.pending})
-                </>
-              )}
+      <PageHeader
+        title="Screening"
+        description="Review each application and decide who moves to the challenge stage."
+        meta={queueStats ? `${queueStats.total_in_queue.toLocaleString('en-GB')} in the queue · ${queueStats.requires_review.toLocaleString('en-GB')} need a closer review` : undefined}
+        actions={
+          stats.pending > 0 ? (
+            <Button iconLeft="zap" onClick={handleBatchEvaluate} loading={batchEvaluating} disabled={batchEvaluating}>
+              Evaluate {stats.pending} Pending
             </Button>
-          )}
-        </div>
+          ) : undefined
+        }
+      />
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Pending</p>
-              <p className="mt-2 text-2xl font-bold text-orange-600">{stats.pending}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">In Review</p>
-              <p className="mt-2 text-2xl font-bold text-blue-600">{stats.screening}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Eligible</p>
-              <p className="mt-2 text-2xl font-bold text-green-600">{stats.eligible}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Not Eligible</p>
-              <p className="mt-2 text-2xl font-bold text-red-600">{stats.notEligible}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Accepted</p>
-              <p className="mt-2 text-2xl font-bold text-green-700">{stats.accepted}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-medium text-gray-600">Rejected</p>
-              <p className="mt-2 text-2xl font-bold text-gray-600">{stats.rejected}</p>
-            </div>
-          </Card>
-        </div>
+      <div className="ml-grid" style={{ ['--min' as string]: '160px' }}>
+        <Metric label="Pending" value={stats.pending} note="Not yet evaluated" />
+        <Metric label="In review" value={stats.screening} note="Evaluated, waiting for a decision" />
+        <Metric label="Eligible" value={stats.eligible} />
+        <Metric label="Not eligible" value={stats.notEligible} />
+        <Metric label="Accepted" value={stats.accepted} />
+        <Metric label="Rejected" value={stats.rejected} />
+      </div>
 
-        {/* Filters */}
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Cohort filter */}
-            <select
-              value={selectedCohortId}
-              onChange={(e) => setSelectedCohortId(e.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Cohorts</option>
+      <DataTable
+        title="Applicants"
+        columns={columns}
+        rows={filteredApplicants}
+        searchPlaceholder="Search by name or email"
+        searchKeys={['name', 'email']}
+        exportName="screening"
+        toolbar={
+          <>
+            <Select aria-label="Cohort" value={selectedCohortId} onChange={(e) => setSelectedCohortId(e.target.value)} style={{ width: 'auto' }}>
+              <option value="">All cohorts</option>
               {cohorts.map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </select>
+            </Select>
+            <Select aria-label="Track" value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} options={ROLES} style={{ width: 'auto' }} />
+          </>
+        }
+        filters={STATUS_FILTERS.map(sf => (
+          <Chip key={sf.value} selected={statusFilter === sf.value} onClick={() => setStatusFilter(sf.value)}>
+            {sf.label} <span className="ml-num">{sf.count}</span>
+          </Chip>
+        ))}
+        empty={
+          <EmptyState icon="search" title="No applicants found">
+            Try a different search, track or status.
+          </EmptyState>
+        }
+      />
 
-            {/* Role filter */}
-            <select
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {ROLES.map(r => (
-                <option key={r.value} value={r.value}>{r.label}</option>
-              ))}
-            </select>
-
-            {/* Search */}
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name or email..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-md border border-gray-300 pl-10 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-
-          {/* Status filter tabs */}
-          <div className="flex flex-wrap gap-2">
-            {STATUS_FILTERS.map(sf => (
-              <Button
-                key={sf.value}
-                variant={statusFilter === sf.value ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => setStatusFilter(sf.value)}
-              >
-                {sf.label} ({sf.count})
+      {/* Screening decision dialog */}
+      <Modal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title={evaluatedApplicant ? evaluatedApplicant.name : 'Evaluation'}
+        description={
+          evaluatedApplicant
+            ? `${trackLabel(evaluatedApplicant.role)} · applied ${day(evaluatedApplicant.applied_at)}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          selectedEvaluation ? (
+            <>
+              <Button variant="ghost" onClick={() => setModalOpen(false)} disabled={deciding !== null}>
+                Decide Later
               </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* Applicants table */}
-        <Card padding={false}>
-          <CardHeader className="px-6 pt-6">
-            <CardTitle>
-              Applicants ({filteredApplicants.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-0">
-            {filteredApplicants.length === 0 ? (
-              <div className="py-12 text-center">
-                <AlertCircle className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-sm font-medium text-gray-900">No applicants found</h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  Try adjusting your filters.
-                </p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Applied</TableHead>
-                    <TableHead>Links</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredApplicants.map((applicant) => {
-                    const eligibility = getEligibilityBadge(applicant.status);
-                    const canEvaluate = applicant.status === 'applied' || applicant.status === 'screening';
-
-                    return (
-                      <TableRow key={applicant.id}>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium">{applicant.name}</p>
-                            <p className="text-sm text-gray-500">{applicant.email}</p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="capitalize text-sm">
-                            {applicant.role.replace('_', ' ')}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={eligibility.variant}>
-                            {eligibility.label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-gray-600">
-                          {new Date(applicant.applied_at).toLocaleDateString()}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex space-x-2">
-                            {applicant.portfolio_url && (
-                              <a
-                                href={applicant.portfolio_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 hover:text-blue-800"
-                                title="Portfolio"
-                              >
-                                <ExternalLink className="h-4 w-4" />
-                              </a>
-                            )}
-                            {applicant.github_url && (
-                              <a
-                                href={applicant.github_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 hover:text-blue-800"
-                                title="GitHub"
-                              >
-                                <ExternalLink className="h-4 w-4" />
-                              </a>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {canEvaluate && (
-                            <Button
-                              size="sm"
-                              onClick={() => handleEvaluate(applicant.id)}
-                              disabled={evaluating === applicant.id}
-                            >
-                              {evaluating === applicant.id ? (
-                                <>Evaluating...</>
-                              ) : (
-                                <>
-                                  <Play className="mr-1 h-4 w-4" />
-                                  Evaluate
-                                </>
-                              )}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Evaluation Results Modal */}
-        <Modal
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-          title="AI Evaluation Results"
-          size="lg"
-        >
-          {selectedEvaluation && (
-            <div className="space-y-6">
-              {/* Overall Score */}
-              <div className="rounded-lg bg-gray-50 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Overall Score</p>
-                    <p className="mt-1 text-3xl font-bold text-gray-900">
-                      {selectedEvaluation.overall_score || selectedEvaluation.weighted_score}/100
-                    </p>
-                  </div>
-                  <Badge
-                    variant={getStatusBadgeVariant(
-                      selectedEvaluation.eligibility || selectedEvaluation.outcome || 'default'
-                    )}
-                    className="text-lg px-4 py-2"
+              {suggestsEligible ? (
+                <>
+                  <Button variant="secondary" onClick={() => handleApprove(false)} loading={deciding === false} disabled={deciding !== null}>
+                    Mark Not Eligible
+                  </Button>
+                  <Button variant="primary" iconLeft="check" onClick={() => handleApprove(true)} loading={deciding === true} disabled={deciding !== null}>
+                    Confirm Eligible
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="secondary" onClick={() => handleApprove(true)} loading={deciding === true} disabled={deciding !== null}>
+                    Mark Eligible
+                  </Button>
+                  <Button
+                    variant={suggestsNotEligible ? 'primary' : 'secondary'}
+                    onClick={() => handleApprove(false)}
+                    loading={deciding === false}
+                    disabled={deciding !== null}
                   >
-                    {selectedEvaluation.eligibility || selectedEvaluation.outcome}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Scores Breakdown */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-3">Scores Breakdown</h4>
-                <div className="grid grid-cols-2 gap-3">
-                  {Object.entries(selectedEvaluation.scores).map(([key, value]) => (
-                    <div key={key} className="rounded-lg border border-gray-200 p-3">
-                      <p className="text-sm text-gray-600 capitalize">
-                        {key.replace(/_/g, ' ')}
-                      </p>
-                      <p className="mt-1 text-xl font-semibold text-gray-900">{value}</p>
-                    </div>
+                    {suggestsNotEligible ? 'Confirm Not Eligible' : 'Mark Not Eligible'}
+                  </Button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {selectedEvaluation && (
+          <EvaluationResult
+            score={Math.round(score * 100) / 100}
+            max={100}
+            threshold={ELIGIBILITY_THRESHOLD}
+            outcome={suggestion?.status as never}
+            criteria={Object.entries(selectedEvaluation.scores || {})
+              .filter(([, v]) => typeof v === 'number')
+              .map(([key, value]) => ({ label: words(key), value: Number(value), max: 100 }))}
+            reasoning={selectedEvaluation.reasoning}
+            recommendation={suggestion?.label || words(selectedEvaluation.recommended_action)}
+            confidence={Math.round((selectedEvaluation.confidence || 0) * 100)}
+            evaluator="Assisted evaluation"
+          >
+            {selectedEvaluation.requires_human_review && (
+              <Banner tone="warning" title="Low confidence">
+                The evaluator was not confident in this result. Read the application before deciding.
+              </Banner>
+            )}
+            {selectedEvaluation.strengths && selectedEvaluation.strengths.length > 0 && (
+              <div className="ml-eval__block">
+                <h4>Strengths</h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {selectedEvaluation.strengths.map((strength, idx) => (
+                    <li key={idx}>{strength}</li>
                   ))}
+                </ul>
+              </div>
+            )}
+            {selectedEvaluation.concerns && selectedEvaluation.concerns.length > 0 && (
+              <div className="ml-eval__block">
+                <h4>Concerns</h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {selectedEvaluation.concerns.map((concern, idx) => (
+                    <li key={idx}>{concern}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {selectedEvaluation.flags && selectedEvaluation.flags.length > 0 && (
+              <div className="ml-eval__block">
+                <h4>Flags</h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {selectedEvaluation.flags.map((flag, idx) => (
+                    <li key={idx}>{flag}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {evaluatedApplicant && (evaluatedApplicant.portfolio_url || evaluatedApplicant.github_url) && (
+              <div className="ml-eval__block">
+                <h4>Submissions</h4>
+                <div className="ml-sublinks">
+                  {evaluatedApplicant.portfolio_url && <SubmissionLink url={evaluatedApplicant.portfolio_url} />}
+                  {evaluatedApplicant.github_url && <SubmissionLink url={evaluatedApplicant.github_url} />}
                 </div>
               </div>
-
-              {/* Reasoning */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-2">AI Reasoning</h4>
-                <p className="text-sm text-gray-700">{selectedEvaluation.reasoning}</p>
-              </div>
-
-              {/* Strengths */}
-              {selectedEvaluation.strengths && selectedEvaluation.strengths.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2">Strengths</h4>
-                  <ul className="list-disc list-inside space-y-1">
-                    {selectedEvaluation.strengths.map((strength, idx) => (
-                      <li key={idx} className="text-sm text-gray-700">{strength}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Concerns */}
-              {selectedEvaluation.concerns && selectedEvaluation.concerns.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2">Concerns</h4>
-                  <ul className="list-disc list-inside space-y-1">
-                    {selectedEvaluation.concerns.map((concern, idx) => (
-                      <li key={idx} className="text-sm text-gray-700">{concern}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Recommended Action */}
-              <div className="rounded-lg bg-blue-50 p-4">
-                <p className="text-sm font-medium text-blue-900">Recommended Action</p>
-                <p className="mt-1 text-lg font-semibold text-blue-700 capitalize">
-                  {selectedEvaluation.recommended_action.replace(/_/g, ' ')}
-                </p>
-              </div>
-
-              {/* Confidence */}
-              <div>
-                <p className="text-sm text-gray-600">
-                  AI Confidence: <span className="font-semibold">{(selectedEvaluation.confidence * 100).toFixed(0)}%</span>
-                </p>
-                {selectedEvaluation.requires_human_review && (
-                  <p className="mt-1 text-sm text-yellow-600 font-medium">
-                    Requires human review (low confidence)
-                  </p>
-                )}
-              </div>
-
-              {/* Actions */}
-              <div className="flex justify-end space-x-3 pt-4 border-t">
-                <Button
-                  variant="danger"
-                  onClick={() => handleApprove(false)}
-                >
-                  <XCircle className="mr-2 h-4 w-4" />
-                  Reject
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => handleApprove(true)}
-                >
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Approve
-                </Button>
-              </div>
-            </div>
-          )}
-        </Modal>
-      </div>
+            )}
+            {selectedEvaluation.recommended_action && (
+              <p className="text-sm" style={{ color: 'var(--fg3)' }}>
+                Recommended next step: {words(selectedEvaluation.recommended_action)}
+              </p>
+            )}
+          </EvaluationResult>
+        )}
+      </Modal>
     </AppLayout>
   );
 }

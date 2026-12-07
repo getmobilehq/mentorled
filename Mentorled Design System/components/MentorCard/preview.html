@@ -1,0 +1,16 @@
+<!-- @dsCard group="Data display" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>MentorCard — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-grid', style: { gridTemplateColumns: '1fr 1fr' } },
+  h(M.MentorCard, { name: 'Adaeze Okonkwo', role: 'Senior Engineer', skills: ['React', 'Node', 'System design'], meta: 'Engineering mentor · Cohort 12', slots: ['Tue 10:00', 'Thu 15:00', 'Fri 09:30'] }),
+  h(M.MentorCard, { name: 'Tola Owolabi', role: 'Product Manager', skills: ['Agile', 'Discovery', 'Roadmaps'], meta: 'Product mentor · Cohort 12', slots: ['Mon 14:00', 'Wed 11:00'] })));
+</script>
+</body>
+</html>

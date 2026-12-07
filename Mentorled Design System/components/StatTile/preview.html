@@ -1,0 +1,18 @@
+<!-- @dsCard group="Data display" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>StatTile — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-grid', style: { gridTemplateColumns: 'repeat(4, 1fr)' } },
+  h(M.StatTile, { label: 'Sprint velocity', value: '42', note: 'story points' }),
+  h(M.StatTile, { label: 'Days remaining', value: '04', note: 'of 14' }),
+  h(M.StatTile, { label: 'Tasks closed', value: '17 / 28', note: 'this sprint' }),
+  h(M.StatTile, { label: 'Next demo', value: 'Fri', note: '4:00 PM WAT', tone: 'inverse' })));
+</script>
+</body>
+</html>

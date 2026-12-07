@@ -1,0 +1,68 @@
+<!-- @dsCard group="Platform" height=560 width=1200 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AppShell — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var LOGO_DARK = '../../assets/Logos/Logo_white.svg';
+var NAV = [
+  { items: [{ id: 'dashboard', label: 'Dashboard', icon: 'grid' }] },
+  { title: 'Admissions', items: [{ id: 'cohorts', label: 'Cohorts', icon: 'calendar' }, { id: 'applicants', label: 'Applicants', icon: 'users', count: 550 }, { id: 'screening', label: 'Screening', icon: 'clipboard', count: 32 }, { id: 'challenges', label: 'Challenges', icon: 'flag' }, { id: 'microship', label: 'Microship', icon: 'target' }] },
+  { title: 'Programme', items: [{ id: 'fellows', label: 'Fellows', icon: 'trending' }, { id: 'teams', label: 'Teams', icon: 'user' }, { id: 'sprint', label: 'Sprint Board', icon: 'repeat' }, { id: 'checkins', label: 'Check-ins', icon: 'activity' }, { id: 'risk', label: 'Risk', icon: 'alert' }, { id: 'delivery', label: 'Delivery', icon: 'shield' }, { id: 'placement', label: 'Placement', icon: 'briefcase' }] },
+  { title: 'Insights', items: [{ id: 'analytics', label: 'Analytics', icon: 'chart' }, { id: 'reports', label: 'Reports', icon: 'file' }, { id: 'audit', label: 'Audit Log', icon: 'list' }] },
+  { title: 'Admin', items: [{ id: 'bulk', label: 'Bulk Operations', icon: 'layers' }, { id: 'notifications', label: 'Notifications', icon: 'bell' }, { id: 'email', label: 'Email Templates', icon: 'mail' }, { id: 'settings', label: 'Settings', icon: 'settings' }] }];
+var USER = { name: 'Kemi Balogun', role: 'Admin' };
+var TRACKS = [{ label: 'Product Management', value: 176 }, { label: 'Product Design', value: 105 }, { label: 'Frontend', value: 88 }, { label: 'QA / Testing', value: 77 }, { label: 'Backend', value: 62 }, { label: 'Project Management', value: 42 }];
+var OUTCOMES = [{ label: 'Accepted', value: 59, tone: 'success' }, { label: 'Shortlisted', value: 215, tone: 'info' }, { label: 'In review', value: 59, tone: 'warning' }, { label: 'Not selected', value: 217, tone: 'neutral' }];
+var SOURCES = [{ label: 'WEA 2025 · Batch 1', value: 238 }, { label: 'WEA 2025 · Batch 2', value: 190 }, { label: 'Mentorled 2.0 master list', value: 59 }, { label: 'Univelcity alumni form', value: 32 }, { label: 'WEA 2025 · Batch 3', value: 31 }];
+var PEOPLE = [
+  ['Ifeoma Nwachukwu', 'Backend', 'pending', '2025-08-11', ['https://drive.google.com/drive/folders/1AbC', 'https://docs.google.com/document/d/1cv/edit'], ['private', 'ok']],
+  ['Uche Kalu', 'Product Design', 'pending', '2025-07-31', ['https://www.figma.com/file/abc/Portfolio', 'https://docs.google.com/document/d/1xyz/edit'], ['ok', 'ok']],
+  ['Dolapo Adewuyi', 'Frontend', 'screening', '2025-07-29', ['https://github.com/example/shop-ui'], ['ok']],
+  ['Kingsley Olawoye', 'Product Design', 'eligible', '2025-07-14', ['https://www.figma.com/file/def/Case-study'], ['ok']],
+  ['Grace Oladiran', 'Backend', 'not_eligible', '2025-07-14', ['https://drive.google.com/file/d/9zz/view'], ['private']],
+  ['Olayinka Adenaya', 'Frontend', 'accepted', '2025-07-04', ['https://github.com/example/dashboard', 'https://docs.google.com/spreadsheets/d/1qq/edit'], ['ok', 'ok']],
+  ['Tobi Alabi', 'Product Management', 'pending', '2025-06-27', ['https://docs.google.com/document/d/2abc/edit'], ['ok']],
+  ['Ayo Ashogbon', 'Product Design', 'screening', '2025-06-27', ['https://www.figma.com/file/ghi/App'], ['broken']],
+  ['Zainab Bello', 'QA / Testing', 'eligible', '2025-06-25', ['https://docs.google.com/spreadsheets/d/3cc/edit'], ['ok']],
+  ['Emeka Obi', 'Project Management', 'pending', '2025-06-24', ['https://docs.google.com/document/d/4dd/edit'], ['ok']],
+  ['Halima Yusuf', 'Frontend', 'eligible', '2025-06-22', ['https://github.com/example/portfolio'], ['ok']],
+  ['Seun Adeleke', 'Backend', 'accepted', '2025-06-20', ['https://github.com/example/payments'], ['ok']]
+].map(function (p, i) { return { id: 'APP-' + (1042 - i), name: p[0], email: p[0].toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com', role: p[1], status: p[2], applied: p[3], links: p[4], access: p[5] }; });
+var day = function (iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+var EVAL = { score: 42.25, threshold: 60, outcome: 'not_eligible', confidence: 85, recommendation: 'Not eligible',
+  criteria: [{ label: 'Completeness', value: 45 }, { label: 'Portfolio quality', value: 35 }, { label: 'Role fit', value: 50 }, { label: 'Commitment signals', value: 40 }],
+  reasoning: 'The application does not yet show backend development capability. The portfolio link is a Google Drive folder that reviewers cannot open, there is no GitHub repository to check code quality, and no project description was provided. Time commitment was confirmed.' };
+function useTheme() {
+  var s = React.useState(document.documentElement.getAttribute('data-theme') || 'light');
+  return [s[0], function () { var n = s[0] === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', n); s[1](n); }];
+}
+function Shell(props) {
+  var t = useTheme();
+  return h(M.AppShell, Object.assign({ logoSrc: LOGO, logoSrcDark: LOGO_DARK, nav: NAV, user: USER, theme: t[0], onToggleTheme: t[1], notifications: 3, product: 'Ops Platform v1.0', search: h(M.SearchField, { placeholder: 'Search applicants, cohorts, fellows' }) }, props));
+}
+function applicantColumns(onReview) {
+  return [
+    { key: 'name', label: 'Applicant', sortable: true, render: function (r) { return h('span', { className: 'ml-cell' }, h('b', null, r.name), h('small', null, r.email)); } },
+    { key: 'role', label: 'Track', sortable: true },
+    { key: 'status', label: 'Status', sortable: true, render: function (r) { return h(M.StatusBadge, { status: r.status }); } },
+    { key: 'applied', label: 'Applied', sortable: true, render: function (r) { return h('span', { className: 'ml-num' }, day(r.applied)); } },
+    { key: 'links', label: 'Submissions', export: function (r) { return r.links.join(' '); }, render: function (r) { return h('span', { className: 'ml-cell-row' }, r.links.map(function (u, i) { return h(M.SubmissionLink, { key: u, url: u, access: r.access[i], compact: true }); })); } },
+    { label: '', actions: true, align: 'right', export: false, render: function (r) { return h(M.Button, { size: 'sm', variant: 'secondary', onClick: function (e) { e.stopPropagation(); onReview && onReview(r); } }, r.status === 'pending' ? 'Evaluate' : 'Review'); } }];
+}
+function EvalDialog(props) {
+  var r = props.row;
+  return h(M.Dialog, { title: r.name, description: r.role + ' · ' + r.id + ' · applied ' + day(r.applied), size: 'lg', contained: props.contained, onClose: props.onClose,
+    footer: [h(M.Button, { key: 1, variant: 'ghost', onClick: props.onClose }, 'Decide Later'), h(M.Button, { key: 2, variant: 'secondary', onClick: props.onClose }, 'Mark Eligible'), h(M.Button, { key: 3, onClick: props.onClose }, 'Confirm Not Eligible')] },
+    h(M.EvaluationResult, EVAL, h('div', { className: 'ml-eval__block' }, h('h4', null, 'Submissions'), h('div', { className: 'ml-sublinks' }, r.links.map(function (u, i) { return h(M.SubmissionLink, { key: u, url: u, access: r.access[i] }); })))));
+}
+function Demo() { var s = React.useState('screening'); return h('div', { style: { height: 560 } }, h(Shell, { contained: true, active: s[0], onSelect: s[1] },
+  h('div', { className: 'ml-stack' }, h(M.PageHeader, { title: 'Screening', description: 'The page goes here.' }), h(M.Section, { title: 'Section' }, h(M.Skeleton, { lines: 4 }))))); }
+mount(h(Demo));
+</script>
+</body>
+</html>

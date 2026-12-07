@@ -1,0 +1,18 @@
+<!-- @dsCard group="Brand" height=200 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Logo — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 200 } },
+  h('div', { style: { padding: 32, display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center' } },
+    h(M.Logo, { src: LOGO, height: 30 }), h('span', { className: 'ml-mono-sm' }, 'mentorled-logo.svg · on bg')),
+  h('div', { style: { padding: 32, display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center', background: 'var(--bg-inverse)' } },
+    h(M.Logo, { src: LOGO_INK, height: 30 }), h('span', { className: 'ml-mono-sm', style: { color: 'var(--fg-inverse-2)' } }, 'Logo_white.svg · on bg-inverse'))));
+</script>
+</body>
+</html>

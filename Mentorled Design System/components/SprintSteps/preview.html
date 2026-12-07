@@ -1,0 +1,14 @@
+<!-- @dsCard group="Status" height=110 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SprintSteps — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv', style: { maxWidth: 640 } }, h(M.SprintSteps, { current: 3, labels: ['Discovery', 'Design', 'Build', 'Build', 'Polish', 'Ship'] })));
+</script>
+</body>
+</html>

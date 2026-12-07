@@ -1,3 +1,4 @@
+import asyncio
 import anthropic
 from typing import Optional, Dict, Any
 import json
@@ -45,7 +46,8 @@ class LLMClient:
         messages = [{"role": "user", "content": prompt}]
 
         try:
-            response = self.client.messages.create(
+            response = await asyncio.to_thread(
+            self.client.messages.create,
                 model=model,
                 max_tokens=max_tokens,
                 temperature=temperature,

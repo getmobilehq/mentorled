@@ -445,7 +445,18 @@ async def get_dashboard_overview(db: AsyncSession = Depends(get_db)):
             "score": raw.get("weighted_score"),
         })
 
+    # Work that is waiting for a person, for the "Waiting for you" list
+    unreviewed = (await db.execute(
+        select(func.count()).select_from(MicroshipSubmission).where(MicroshipSubmission.raw_analysis.is_(None))
+    )).scalar() or 0
+    waiting = {
+        "to_screen": by_status.get("applied", 0) + by_status.get("screening", 0),
+        "to_decide": by_status.get("microship_completed", 0),
+        "unreviewed_submissions": unreviewed,
+    }
+
     return {
+        "waiting": waiting,
         "metrics": {
             "total_applications": total,
             "alumni": alumni,

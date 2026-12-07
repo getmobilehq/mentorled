@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+body { padding: 22px 24px; }
+.card { background: #fff; border-radius: 18px; box-shadow: 0 2px 4px rgba(60,38,18,.07),0 1px 2px rgba(60,38,18,.04); padding: 22px 24px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.kicker { font-family: var(--font-sans); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #D8543A; margin-bottom: 6px; }
+.title { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--fg1); line-height: 1.15; letter-spacing: -0.01em; }
+.pill { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 5px 11px; border-radius: 999px; background: #1B2226; color: #FBF6EE; }
+.desc { font-size: 13px; color: var(--fg2); line-height: 1.55; margin-bottom: 16px; }
+.bar { height: 8px; background: #F4ECDE; border-radius: 999px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, #3FAE57, #67C471); }
+.meta { display: flex; justify-content: space-between; margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--fg3); }
+.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+.avatars { display: flex; }
+.av { width: 30px; height: 30px; border-radius: 999px; border: 2.5px solid #fff; background: #ECE0CC; margin-left: -8px; font-family: var(--font-sans); font-weight: 700; font-size: 12px; color: #3A4148; display: flex; align-items: center; justify-content: center; }
+.av:first-child { margin-left: 0; }
+.btn { font-family: var(--font-sans); font-weight: 600; font-size: 13px; background: transparent; color: #2E8F43; border: 0; cursor: pointer; padding: 0; }
+</style>
+<div class="card">
+  <div class="top">
+    <div>
+      <div class="kicker">Sprint 3 of 6</div>
+      <div class="title">Booking flow &mdash; checkout polish</div>
+    </div>
+    <span class="pill">SPR-0034</span>
+  </div>
+  <div class="desc">Tighten the address step, add inline validation, and ship a one-screen review. Pair with Tola (PM) and Adaeze (Eng lead).</div>
+  <div class="bar"><i style="width:62%"></i></div>
+  <div class="meta"><span>62% complete</span><span>4 days left</span></div>
+  <div class="foot">
+    <div class="avatars">
+      <div class="av" style="background:#FAD9CE">CA</div>
+      <div class="av" style="background:#FCD583">TO</div>
+      <div class="av" style="background:#A6E5B1">AO</div>
+      <div class="av" style="background:#ADB6E5">RM</div>
+    </div>
+    <button class="btn">Open board →</button>
+  </div>
+</div>

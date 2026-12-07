@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Modal } from './Modal';
-import { Button } from './Button';
+import { Banner, Button } from '@/components/mentorled';
 
 interface ConfirmDeleteProps {
   open: boolean;
@@ -56,39 +55,39 @@ export function ConfirmDelete({ open, onOpenChange, entity, name, details, onCon
   };
 
   return (
-    <Modal open={open} onOpenChange={close} size="sm">
-      <div className="flex gap-4">
-        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/15">
-          <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white">Delete {entity}?</h3>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-            {name ? (
-              <>
-                <span className="font-medium text-gray-900 dark:text-white">{name}</span> will be permanently deleted.
-              </>
-            ) : (
-              <>This {entity} will be permanently deleted.</>
-            )}{' '}
-            This cannot be undone.
-          </p>
-          {details && <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{details}</p>}
-          {error && (
-            <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-              {error}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="mt-6 flex justify-end gap-3">
-        <Button variant="secondary" onClick={() => close(false)} disabled={busy}>
-          Cancel
-        </Button>
-        <Button variant="danger" onClick={run} disabled={busy}>
-          {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Delete
-        </Button>
+    <Modal
+      open={open}
+      onOpenChange={close}
+      size="sm"
+      title={`Delete ${entity}?`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => close(false)} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="danger" iconLeft="trash" onClick={run} loading={busy}>
+            Delete
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          {name ? (
+            <>
+              <span className="font-semibold text-gray-900 dark:text-white">{name}</span> will be permanently deleted.
+            </>
+          ) : (
+            <>This {entity} will be permanently deleted.</>
+          )}{' '}
+          This cannot be undone.
+        </p>
+        {details && <p className="text-sm text-gray-500 dark:text-gray-400">{details}</p>}
+        {error && (
+          <Banner tone="danger" title="Not deleted">
+            {error}
+          </Banner>
+        )}
       </div>
     </Modal>
   );

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Marketing" height=620 width=1200 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Hero — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h(M.Hero, { eyebrow: 'Top Class Experience', title: 'Work experience accelerator for', roles: ['Developers', 'Project Managers', 'Product Managers', 'Product Designers', 'Software Testers'],
+  lead: 'Get work experience by building real-world projects alongside other team members.',
+  actions: [h(M.Button, { key: 1, size: 'lg', iconRight: 'arrow-right' }, 'Register'), h(M.Button, { key: 2, size: 'lg', variant: 'secondary' }, 'How It Works')],
+  media: h(M.ImageSlot, { label: 'Hero illustration', note: 'Mentorlaed-Hero.svg', ratio: '1.1' }) }));
+</script>
+</body>
+</html>

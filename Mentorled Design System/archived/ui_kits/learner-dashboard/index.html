@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mentorled · Learner dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="app"></div>
+<script type="text/babel" src="Sidebar.jsx"></script>
+<script type="text/babel" src="DashboardHome.jsx"></script>
+<script type="text/babel" src="SprintBoard.jsx"></script>
+<script type="text/babel" src="MentorPanel.jsx"></script>
+<script type="text/babel" src="PortfolioView.jsx"></script>
+<script type="text/babel">
+const { useState } = React;
+const TITLES = { home: "Good morning, Chinonso", sprint: "Sprint board", mentors: "Mentors", portfolio: "Portfolio", messages: "Messages", settings: "Settings" };
+function App() {
+  const [view, setView] = useState("home");
+  return (
+    <div className="app" data-screen-label={"Dashboard — " + view}>
+      <Sidebar view={view} setView={setView} />
+      <main className="main">
+        <div className="main__top">
+          <div>
+            <div className="main__crumbs">Cohort 12 / {view === "home" ? "Overview" : TITLES[view]}</div>
+            <h1 className="main__title">{TITLES[view]}</h1>
+          </div>
+          <div className="search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input placeholder="Search tasks, mentors, docs…" />
+          </div>
+        </div>
+        {view === "home" && <DashboardHome />}
+        {view === "sprint" && <SprintBoard />}
+        {view === "mentors" && <MentorPanel />}
+        {view === "portfolio" && <PortfolioView />}
+        {view === "messages" && <div className="card"><h3>Messages</h3><p style={{color:"var(--fg3)"}}>Direct messages with mentors and pod-mates. (Stub view — wire up to Standup model.)</p></div>}
+        {view === "settings" && <div className="card"><h3>Settings</h3><p style={{color:"var(--fg3)"}}>Profile, availability, notifications, time zone. (Stub view.)</p></div>}
+      </main>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("app")).render(<App />);
+</script>
+</body>
+</html>

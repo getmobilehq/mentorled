@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+body { padding: 22px 24px; }
+.block { margin-bottom: 16px; }
+.head { display: flex; justify-content: space-between; font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--fg1); margin-bottom: 8px; }
+.head .v { font-family: var(--font-mono); color: var(--fg3); font-weight: 500; }
+.bar { height: 10px; background: #F4ECDE; border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.steps { display: flex; align-items: center; gap: 0; margin-top: 8px; }
+.step { flex: 1; height: 6px; border-radius: 999px; background: #F4ECDE; margin-right: 6px; position: relative; }
+.step:last-child { margin-right: 0; }
+.step.done { background: #3FAE57; }
+.step.now { background: linear-gradient(90deg, #3FAE57 60%, #F4ECDE 60%); }
+.steplabel { display: flex; gap: 0; margin-top: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--fg3); }
+.steplabel span { flex: 1; }
+</style>
+<div class="block">
+  <div class="head"><span>Cohort progress</span><span class="v">62%</span></div>
+  <div class="bar"><i style="width:62%; background: linear-gradient(90deg, #3FAE57, #67C471)"></i></div>
+</div>
+<div class="block">
+  <div class="head"><span>Assessment score</span><span class="v">84 / 100</span></div>
+  <div class="bar"><i style="width:84%; background:#F4A828"></i></div>
+</div>
+<div class="block">
+  <div class="head"><span>Sprints</span><span class="v">3 of 6</span></div>
+  <div class="steps">
+    <div class="step done"></div>
+    <div class="step done"></div>
+    <div class="step now"></div>
+    <div class="step"></div>
+    <div class="step"></div>
+    <div class="step"></div>
+  </div>
+  <div class="steplabel"><span>01 Discovery</span><span>02 Design</span><span>03 Build</span><span>04 Build</span><span>05 Polish</span><span>06 Ship</span></div>
+</div>

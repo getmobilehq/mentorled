@@ -1,0 +1,21 @@
+<!-- @dsCard group="Data display" height=380 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>StandupFeed — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+function Demo() {
+  var s = React.useState([
+    { name: 'Chinonso A.', text: 'Finished the address validation. Picking up the review step next.', time: '9:02' },
+    { name: 'Tola O.', text: "Stakeholder review at 2. I'll share Loom by EOD.", time: '9:04' },
+    { name: 'Adaeze O.', text: 'Nice work on the empty-state copy. One small ask: can we add a retry CTA?', time: '9:11' }]);
+  return h(M.StandupFeed, { meta: '3 updates · 8:55 AM WAT', messages: s[0], onSend: function (t) { s[1](s[0].concat([{ name: 'You', initials: 'YO', text: t, time: 'now' }])); } });
+}
+mount(h('div', { className: 'ml-pv', style: { maxWidth: 560 } }, h(Demo)));
+</script>
+</body>
+</html>

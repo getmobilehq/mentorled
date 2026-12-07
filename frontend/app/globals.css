@@ -1,80 +1,40 @@
+/* Mentorled Design System: tokens (colour, type, space, fonts) then component styles. */
+@import "../styles/mentorled/tokens.css";
+@import "../styles/mentorled/components.css";
+@import "../styles/mentorled/app.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+html, body {
+  background: var(--bg);
+  color: var(--fg1);
+  font-family: var(--font-sans);
 }
 
-.dark {
-  --background: #111827;
-  --foreground: #f3f4f6;
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+h1, h2, h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+  .text-balance { text-wrap: balance; }
+  .tabular { font-variant-numeric: tabular-nums; }
 }
 
-/* Dark mode scrollbar */
-.dark ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.dark ::-webkit-scrollbar-track {
-  background: #1f2937;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #4b5563;
-  border-radius: 4px;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #6b7280;
-}
-
-/* Smooth theme transitions */
-*, *::before, *::after {
-  transition-property: background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: ease-in-out;
-}
-
-/* Exclude elements that already have their own transitions */
-button, a, [class*="transition"] {
-  transition-property: all;
-}
-
-/* Focus visible outlines for keyboard navigation */
+/* Focus is a 2px solid ring with a 2px offset on every interactive element. */
 :focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.dark :focus-visible {
-  outline-color: #60a5fa;
-}
-
-/* Reduce motion for users who prefer it */
+/* Honour reduced motion everywhere. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Dashboard: SVG line draw-on */
-@keyframes dash-draw {
-  to { stroke-dashoffset: 0; }
 }

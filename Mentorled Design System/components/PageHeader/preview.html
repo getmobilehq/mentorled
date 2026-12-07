@@ -1,0 +1,15 @@
+<!-- @dsCard group="Platform" height=150 width=960 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PageHeader — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv' }, h(M.PageHeader, { title: 'Screening', description: 'Review each application and decide who moves to the challenge stage.',
+  meta: [h(M.AnimatedIcon, { key: 0, name: 'live', size: 14 }), 'Updated 18:59'], actions: [h(M.Button, { key: 1, variant: 'secondary', iconLeft: 'download' }, 'Export CSV'), h(M.Button, { key: 2, iconLeft: 'zap' }, 'Evaluate 32 Pending')] })));
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 """Check-in Analyzer using Claude AI."""
+import asyncio
 import os
+from app.config import settings
 import json
 import re
 from typing import Dict, Any
@@ -16,7 +18,7 @@ class CheckInAnalyzer:
 
     def __init__(self):
         self.client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-        self.model = "claude-sonnet-4-20250514"
+        self.model = settings.DEFAULT_MODEL
 
     async def analyze_check_in(self, check_in_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -28,7 +30,7 @@ class CheckInAnalyzer:
         Returns:
             Dictionary with analysis results
         """
-        system_prompt = """You are an empathetic program manager analyzing weekly check-ins from fellows in a work experience program.
+        system_prompt = """You are an empathetic program manager analyzing weekly check-ins from fellows in a work experience program. Refer to the person by name or as "they"; never infer gender from a name.
 
 Your goal is to understand how the fellow is doing, identify any risks or blockers, and provide actionable insights for the program management team.
 
@@ -139,7 +141,8 @@ Provide your analysis in the required JSON format."""
 
     async def _call_claude(self, system_prompt: str, user_prompt: str) -> str:
         """Call Claude API and return response text."""
-        message = self.client.messages.create(
+        message = await asyncio.to_thread(
+            self.client.messages.create,
             model=self.model,
             max_tokens=2048,
             temperature=0.3,  # Slightly higher for nuanced analysis

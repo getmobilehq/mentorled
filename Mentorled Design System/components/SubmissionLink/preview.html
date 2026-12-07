@@ -1,0 +1,25 @@
+<!-- @dsCard group="Screening" height=420 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SubmissionLink — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-stack' },
+  h('div', { className: 'ml-sublinks' },
+    h(M.SubmissionLink, { url: 'https://github.com/example/booking-api', title: 'Sprint 2 repository' }),
+    h(M.SubmissionLink, { url: 'https://www.figma.com/file/abc/Checkout-flow', title: 'Checkout flow' }),
+    h(M.SubmissionLink, { url: 'https://docs.google.com/document/d/1xyz/edit', title: 'Product requirements' }),
+    h(M.SubmissionLink, { url: 'https://docs.google.com/spreadsheets/d/1qq/edit', title: 'Test cases' }),
+    h(M.SubmissionLink, { url: 'https://drive.google.com/drive/folders/1AbC', title: 'Portfolio folder', access: 'private' }),
+    h(M.SubmissionLink, { url: 'https://example.dev/case-study', access: 'broken' }),
+    h(M.SubmissionLink, { url: 'not a url' })),
+  h('div', { className: 'ml-pv-row' }, h('span', { className: 'ml-pv-label' }, 'compact'),
+    h(M.SubmissionLink, { compact: true, url: 'https://github.com/example/booking-api' }), h(M.SubmissionLink, { compact: true, url: 'https://www.figma.com/file/abc' }), h(M.SubmissionLink, { compact: true, url: 'https://docs.google.com/document/d/1' }),
+    h(M.SubmissionLink, { compact: true, url: 'https://docs.google.com/spreadsheets/d/1' }), h(M.SubmissionLink, { compact: true, url: 'https://drive.google.com/drive/folders/1', access: 'private' }))));
+</script>
+</body>
+</html>

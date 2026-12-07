@@ -1,0 +1,19 @@
+<!-- @dsCard group="Overlays" height=400 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Banner — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-stack', style: { gap: 12, maxWidth: 640 } },
+  h(M.Banner, { tone: 'info', title: 'Screening closes on 12 December' }, '32 applications still need a decision.'),
+  h(M.Banner, { tone: 'success', title: '31 applications evaluated' }),
+  h(M.Banner, { tone: 'warning', title: '4 submissions cannot be opened', action: h(M.Button, { size: 'sm', variant: 'secondary' }, 'Ask For Access') }, 'The Drive folders are private.'),
+  h(M.Banner, { tone: 'danger', title: 'Export failed' }, 'The file was not created. Try again.'),
+  h(M.Banner, { tone: 'success', floating: true, title: 'Marked eligible', onClose: function () {} }, 'Kingsley Olawoye moves to the challenge stage.')));
+</script>
+</body>
+</html>

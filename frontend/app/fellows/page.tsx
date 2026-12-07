@@ -1,49 +1,88 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Badge, getStatusBadgeVariant } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { PageSkeleton } from '@/components/ui/Skeleton';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useToast } from '@/components/ui/Toast';
 import { ConfirmDelete, apiErrorMessage } from '@/components/ui/ConfirmDelete';
 import { fellowsAPI, deliveryAPI, checkInsAPI, riskAPI, cohortsAPI, attendanceAPI, teamsAPI } from '@/lib/api';
+import { day, trackLabel, words } from '@/lib/labels';
 import {
-  Users,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle,
-  Activity,
-  Shield,
-  Eye,
-  Search,
-  Calendar,
-  Pencil,
-  Trash2,
-  Loader2,
-} from 'lucide-react';
+  AnimatedIcon,
+  Badge,
+  Banner,
+  Button,
+  DataTable,
+  EmptyState,
+  IconButton,
+  LineChart,
+  Metric,
+  PageHeader,
+  ScoreBar,
+  SearchField,
+  Section,
+  Select,
+  TextField,
+  Timeline,
+} from '@/components/mentorled';
 import type { Fellow, RiskAssessment, Cohort, CheckIn, RiskAssessmentDetail, Team, Attendance } from '@/types';
+
+type Tone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
 
 const FELLOW_STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
-  { value: 'on_track', label: 'On Track' },
-  { value: 'monitor', label: 'Monitor' },
-  { value: 'at_risk', label: 'At Risk' },
+  { value: 'on_track', label: 'On track' },
+  { value: 'monitor', label: 'Watch' },
+  { value: 'at_risk', label: 'At risk' },
   { value: 'critical', label: 'Critical' },
   { value: 'warning', label: 'Warning' },
-  { value: 'final_warning', label: 'Final Warning' },
+  { value: 'final_warning', label: 'Final warning' },
   { value: 'removed', label: 'Removed' },
   { value: 'graduated', label: 'Graduated' },
-  { value: 'graduated_distinction', label: 'Graduated (Distinction)' },
-  { value: 'did_not_graduate', label: 'Did Not Graduate' },
+  { value: 'graduated_distinction', label: 'Graduated with distinction' },
+  { value: 'did_not_graduate', label: 'Did not graduate' },
 ];
 
-const editInputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100';
-const editLabelClass = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
+/** Fellow status → state tone. The word always comes from `words()`. */
+const STATUS_TONE: Record<string, Tone> = {
+  active: 'success',
+  on_track: 'success',
+  monitor: 'warning',
+  at_risk: 'danger',
+  critical: 'danger',
+  warning: 'warning',
+  final_warning: 'danger',
+  removed: 'neutral',
+  graduated: 'success',
+  graduated_distinction: 'success',
+  did_not_graduate: 'neutral',
+};
+
+/** Risk is three levels in words: On track, Watch, At risk. Critical stays explicit. */
+const RISK_TONE: Record<string, Tone> = { on_track: 'success', monitor: 'warning', at_risk: 'danger', critical: 'danger' };
+
+const ATTENDANCE_TONE: Record<string, Tone> = { present: 'success', late: 'warning', very_late: 'warning', absent: 'danger' };
+
+function StateBadge({ value, tones }: { value?: string | null; tones: Record<string, Tone> }) {
+  if (!value) return null;
+  return (
+    <Badge tone={tones[value] || 'neutral'} dot>
+      {words(value)}
+    </Badge>
+  );
+}
+
+const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-sm text-fg3">{children}</span>;
+
+const pct = (v?: number | null) => (v != null && v !== 0 ? <span className="ml-num">{v}%</span> : <Muted>–</Muted>);
+
+const MILESTONE_FIELDS = [
+  { key: 'milestone_1_score', label: 'Milestone 1 score (%)' },
+  { key: 'milestone_2_score', label: 'Milestone 2 score (%)' },
+  { key: 'milestone_3_score', label: 'Milestone 3 score (%)' },
+  { key: 'final_score', label: 'Final score (0 to 5)' },
+];
 
 export default function FellowsPage() {
   const { toast } = useToast();
@@ -249,16 +288,6 @@ export default function FellowsPage() {
     [teams, editFellow]
   );
 
-  const getRiskBadgeVariant = (level?: string) => {
-    const map: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
-      on_track: 'success',
-      monitor: 'info',
-      at_risk: 'warning',
-      critical: 'danger',
-    };
-    return map[level || 'on_track'] || 'default';
-  };
-
   // Filtered fellows
   const filteredFellows = useMemo(() => {
     return fellows.filter(f => {
@@ -292,721 +321,495 @@ export default function FellowsPage() {
     );
   }
 
+  const teamName = (id?: string) => (id ? teams.find(t => t.id === id)?.name || 'Team' : null);
+  const selectedCohort = cohorts.find(c => c.id === selectedCohortId);
+  const assessed = riskStats.on_track + riskStats.monitor + riskStats.at_risk + riskStats.critical;
+
+  const columns = [
+    {
+      key: 'name',
+      label: 'Fellow',
+      sortable: true,
+      render: (f: Fellow) => (
+        <span className="ml-cell">
+          <b>{f.name}</b>
+          {f.email ? <small>{f.email}</small> : null}
+        </span>
+      ),
+    },
+    { key: 'role', label: 'Track', sortable: true, render: (f: Fellow) => trackLabel(f.role), export: (f: Fellow) => trackLabel(f.role) },
+    {
+      key: 'team_id',
+      label: 'Team',
+      sortable: true,
+      sortValue: (f: Fellow) => teamName(f.team_id) || '',
+      render: (f: Fellow) => teamName(f.team_id) || <Muted>No team</Muted>,
+      export: (f: Fellow) => teamName(f.team_id) || '',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      render: (f: Fellow) => <StateBadge value={f.status} tones={STATUS_TONE} />,
+      export: (f: Fellow) => words(f.status),
+    },
+    {
+      key: 'current_risk_level',
+      label: 'Risk',
+      sortable: true,
+      render: (f: Fellow) =>
+        f.current_risk_level ? <StateBadge value={f.current_risk_level} tones={RISK_TONE} /> : <Muted>Not assessed</Muted>,
+      export: (f: Fellow) => (f.current_risk_level ? words(f.current_risk_level) : 'Not assessed'),
+    },
+    {
+      key: 'warnings_count',
+      label: 'Warnings',
+      sortable: true,
+      align: 'right' as const,
+      render: (f: Fellow) =>
+        f.warnings_count && f.warnings_count > 0 ? (
+          <Badge tone="warning" dot>
+            {f.warnings_count} {f.warnings_count === 1 ? 'warning' : 'warnings'}
+          </Badge>
+        ) : (
+          <Muted>None</Muted>
+        ),
+    },
+    { key: 'milestone_1_score', label: 'M1', sortable: true, align: 'right' as const, render: (f: Fellow) => pct(f.milestone_1_score) },
+    { key: 'milestone_2_score', label: 'M2', sortable: true, align: 'right' as const, render: (f: Fellow) => pct(f.milestone_2_score) },
+    { key: 'milestone_3_score', label: 'M3', sortable: true, align: 'right' as const, render: (f: Fellow) => pct(f.milestone_3_score) },
+    {
+      key: 'final_score',
+      label: 'Final',
+      sortable: true,
+      align: 'right' as const,
+      render: (f: Fellow) => (f.final_score != null ? <span className="ml-num">{f.final_score.toFixed(1)}</span> : <Muted>–</Muted>),
+    },
+    {
+      label: 'Actions',
+      actions: true,
+      align: 'right' as const,
+      export: false as const,
+      render: (f: Fellow) => (
+        <div className="ml-cell-row" style={{ justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => handleAssessRisk(f)}
+            disabled={assessingRisk === f.id}
+            loading={assessingRisk === f.id}
+          >
+            Assess Risk
+          </Button>
+          <IconButton icon="eye" label={`View ${f.name}`} size="sm" onClick={() => handleViewDetail(f)} />
+          <IconButton icon="target" label={`Record milestones for ${f.name}`} size="sm" onClick={(e) => handleOpenMilestones(f, e)} />
+          <IconButton icon="pen" label={`Edit ${f.name}`} size="sm" onClick={(e) => handleOpenEdit(f, e)} />
+          <IconButton
+            icon="trash"
+            label={`Delete ${f.name}`}
+            size="sm"
+            onClick={(e) => { e.stopPropagation(); setDeleteFellow(f); }}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  // Detail: risk score by week, weeks on the axis, weeks without an assessment left blank
+  const riskByWeek = (() => {
+    if (fellowRiskHistory.length < 2) return null;
+    const last = Math.max(12, ...fellowRiskHistory.map(a => a.week || 0));
+    const values: Array<number | null> = Array.from({ length: last }, () => null);
+    fellowRiskHistory.forEach(a => {
+      if (a.week >= 1) values[a.week - 1] = Math.round(a.risk_score * 100) / 100;
+    });
+    return { labels: values.map((_, i) => `W${i + 1}`), values };
+  })();
+
   return (
     <AppLayout>
-      <div className="space-y-6">
-        {/* Page header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Fellows</h1>
-          <p className="mt-2 text-gray-600">
-            Monitor fellow progress and manage risk assessments
-          </p>
-        </div>
+      <PageHeader
+        title="Fellows"
+        description="Follow each fellow's progress, record milestones and assess who needs support."
+        meta={selectedCohort ? selectedCohort.name : 'All cohorts'}
+      />
 
-        {/* Filters */}
-        <div className="flex flex-wrap gap-4 items-end">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cohort</label>
-            <select
-              className="px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={selectedCohortId}
-              onChange={(e) => setSelectedCohortId(e.target.value)}
-            >
-              <option value="">All Cohorts</option>
+      {/* Headline numbers */}
+      <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+        <Metric label="Fellows" value={stats.total} note={selectedCohort ? `In ${selectedCohort.name}` : 'Across every cohort'} />
+        <Metric label="Active" value={stats.active} note="Currently on the programme" />
+        <Metric label="Needs attention" value={stats.at_risk} note="At risk, critical or on a warning" />
+        <Metric label="Graduated" value={stats.completed} note="Including with distinction" />
+      </div>
+
+      {/* Risk levels */}
+      <Section
+        title="Risk levels"
+        description={
+          assessed > 0
+            ? `${assessed.toLocaleString('en-GB')} of ${stats.total.toLocaleString('en-GB')} fellows have a risk assessment. Assess Risk updates a fellow's level.`
+            : 'No fellow has a risk assessment yet. Use Assess Risk on a fellow to set their level.'
+        }
+      >
+        <div className="ml-grid" style={{ ['--min' as string]: '160px' }}>
+          <Metric label="On track" value={riskStats.on_track} />
+          <Metric label="Watch" value={riskStats.monitor} />
+          <Metric label="At risk" value={riskStats.at_risk} />
+          {riskStats.critical > 0 && <Metric label="Critical" value={riskStats.critical} />}
+        </div>
+      </Section>
+
+      {/* Fellows table */}
+      <DataTable
+        title="All fellows"
+        columns={columns}
+        rows={filteredFellows}
+        search={false}
+        exportName="fellows"
+        onRowClick={(f: Fellow) => handleViewDetail(f)}
+        toolbar={
+          <>
+            <SearchField
+              placeholder="Search by name"
+              label="Search fellows by name"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <Select aria-label="Cohort" value={selectedCohortId} onChange={(e) => setSelectedCohortId(e.target.value)}>
+              <option value="">All cohorts</option>
               {cohorts.map(cohort => (
                 <option key={cohort.id} value={cohort.id}>{cohort.name}</option>
               ))}
-            </select>
-          </div>
-          <div className="flex-1 max-w-sm">
-            <label className="block text-sm font-medium text-gray-700 mb-1">Search</label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
-        </div>
+            </Select>
+          </>
+        }
+        empty={
+          <EmptyState icon="users" title={searchQuery ? 'No fellows match your search' : 'No fellows yet'}>
+            {searchQuery ? 'Try a different name or clear the search.' : 'Fellows appear here once applicants are accepted.'}
+          </EmptyState>
+        }
+      />
 
-        {/* Stats grid */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <div className="flex items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100">
-                <Users className="h-6 w-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Fellows</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-              </div>
-            </div>
-          </Card>
+      {/* Risk Assessment Modal */}
+      <Modal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title="Risk Assessment"
+        description={selectedFellow ? `${selectedFellow.name} · ${trackLabel(selectedFellow.role)}` : undefined}
+        size="lg"
+        footer={<Button variant="secondary" onClick={() => setModalOpen(false)}>Close</Button>}
+      >
+        {selectedFellow && riskAssessment && (
+          <div className="ml-stack">
+            <Metric
+              label="Risk score"
+              value={(riskAssessment.risk_score * 100).toFixed(1)}
+              unit=" / 100"
+              note={`Assessed ${new Date(riskAssessment.assessed_at).toLocaleString('en-GB')}`}
+              delta={<StateBadge value={riskAssessment.risk_level} tones={RISK_TONE} />}
+            />
 
-          <Card>
-            <div className="flex items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-100">
-                <Activity className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Active</p>
-                <p className="text-2xl font-bold text-green-600">{stats.active}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="flex items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-yellow-100">
-                <AlertTriangle className="h-6 w-6 text-yellow-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">At Risk</p>
-                <p className="text-2xl font-bold text-yellow-600">{stats.at_risk}</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="flex items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-100">
-                <CheckCircle className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Graduated</p>
-                <p className="text-2xl font-bold text-purple-600">{stats.completed}</p>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Risk Level Distribution */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Risk Level Distribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div className="rounded-lg bg-green-50 p-4 border border-green-200">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-green-900">On Track</p>
-                  <Shield className="h-5 w-5 text-green-600" />
-                </div>
-                <p className="mt-2 text-3xl font-bold text-green-600">{riskStats.on_track}</p>
-              </div>
-              <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-blue-900">Monitor</p>
-                  <Shield className="h-5 w-5 text-blue-600" />
-                </div>
-                <p className="mt-2 text-3xl font-bold text-blue-600">{riskStats.monitor}</p>
-              </div>
-              <div className="rounded-lg bg-yellow-50 p-4 border border-yellow-200">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-yellow-900">At Risk</p>
-                  <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                </div>
-                <p className="mt-2 text-3xl font-bold text-yellow-600">{riskStats.at_risk}</p>
-              </div>
-              <div className="rounded-lg bg-red-50 p-4 border border-red-200">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-red-900">Critical</p>
-                  <AlertTriangle className="h-5 w-5 text-red-600" />
-                </div>
-                <p className="mt-2 text-3xl font-bold text-red-600">{riskStats.critical}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Fellows table */}
-        <Card padding={false}>
-          <CardHeader className="px-6 pt-6">
-            <CardTitle>All Fellows ({filteredFellows.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0">
-            {filteredFellows.length === 0 ? (
-              <div className="py-12 text-center">
-                <Users className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-sm font-medium text-gray-900">
-                  {searchQuery ? 'No fellows match your search' : 'No fellows yet'}
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  {searchQuery ? 'Try adjusting your search query.' : 'Fellows will appear here once applicants are accepted.'}
-                </p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Team</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Risk Level</TableHead>
-                    <TableHead>Warnings</TableHead>
-                    <TableHead>M1</TableHead>
-                    <TableHead>M2</TableHead>
-                    <TableHead>M3</TableHead>
-                    <TableHead>Final</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredFellows.map((fellow) => (
-                    <TableRow key={fellow.id} className="cursor-pointer hover:bg-gray-50" onClick={() => handleViewDetail(fellow)}>
-                      <TableCell className="font-medium">{fellow.name}</TableCell>
-                      <TableCell>
-                        <span className="capitalize">
-                          {fellow.role.replace('_', ' ')}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {fellow.team_id ? (
-                          <Badge variant="info">
-                            {teams.find(t => t.id === fellow.team_id)?.name || 'Team'}
-                          </Badge>
-                        ) : (
-                          <span className="text-gray-400">No team</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusBadgeVariant(fellow.status)}>
-                          {fellow.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {fellow.current_risk_level ? (
-                          <Badge variant={getRiskBadgeVariant(fellow.current_risk_level)}>
-                            {fellow.current_risk_level.replace('_', ' ')}
-                          </Badge>
-                        ) : (
-                          <span className="text-gray-400 text-sm">Not assessed</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          {fellow.warnings_count && fellow.warnings_count > 0 ? (
-                            <Badge variant="warning">
-                              {fellow.warnings_count} {fellow.warnings_count === 1 ? 'warning' : 'warnings'}
-                            </Badge>
-                          ) : (
-                            <span className="text-gray-400 text-sm">None</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {fellow.milestone_1_score ? (
-                          <span className={fellow.milestone_1_score >= 70 ? 'text-green-600 font-semibold' : 'text-yellow-600 font-semibold'}>
-                            {fellow.milestone_1_score}%
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {fellow.milestone_2_score ? (
-                          <span className={fellow.milestone_2_score >= 70 ? 'text-green-600 font-semibold' : 'text-yellow-600 font-semibold'}>
-                            {fellow.milestone_2_score}%
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {fellow.milestone_3_score ? (
-                          <span className={fellow.milestone_3_score >= 70 ? 'text-green-600 font-semibold' : 'text-yellow-600 font-semibold'}>
-                            {fellow.milestone_3_score}%
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {fellow.final_score != null ? (
-                          <span className={fellow.final_score >= 2.5 ? 'text-green-600 font-semibold' : 'text-red-600 font-semibold'}>
-                            {fellow.final_score.toFixed(1)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                          <Button size="sm" variant="ghost" onClick={() => handleViewDetail(fellow)}>
-                            <Eye className="mr-1 h-4 w-4" /> View
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={(e) => handleOpenMilestones(fellow, e)}>
-                            <TrendingUp className="mr-1 h-4 w-4" /> Milestones
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => handleAssessRisk(fellow)}
-                            disabled={assessingRisk === fellow.id}
-                          >
-                            {assessingRisk === fellow.id ? (
-                              'Assessing...'
-                            ) : (
-                              <>
-                                <TrendingUp className="mr-1 h-4 w-4" />
-                                Assess Risk
-                              </>
-                            )}
-                          </Button>
-                          <button
-                            type="button"
-                            onClick={(e) => handleOpenEdit(fellow, e)}
-                            aria-label={`Edit ${fellow.name}`}
-                            title="Edit"
-                            className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-gray-700 dark:hover:text-blue-400"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); setDeleteFellow(fellow); }}
-                            aria-label={`Delete ${fellow.name}`}
-                            title="Delete"
-                            className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
+            {riskAssessment.signals && (
+              <Section title="Signals" description="Each signal as a share of a healthy score">
+                <div className="ml-stack" style={{ gap: 12 }}>
+                  {Object.entries(riskAssessment.signals).map(([key, value]) => (
+                    <ScoreBar key={key} label={words(key)} value={Math.round((value as number) * 100)} max={100} />
                   ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Risk Assessment Modal */}
-        <Modal
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-          title="Risk Assessment Results"
-          size="lg"
-        >
-          {selectedFellow && riskAssessment && (
-            <div className="space-y-6">
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-sm text-gray-600">Fellow</p>
-                <p className="text-lg font-semibold text-gray-900">{selectedFellow.name}</p>
-                <p className="text-sm text-gray-600 capitalize">{selectedFellow.role.replace('_', ' ')}</p>
-              </div>
-
-              <div className="rounded-lg bg-gradient-to-r from-blue-50 to-purple-50 p-6 border border-blue-200">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-700">Risk Score</p>
-                    <p className="mt-1 text-4xl font-bold text-gray-900">
-                      {(riskAssessment.risk_score * 100).toFixed(1)}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={getRiskBadgeVariant(riskAssessment.risk_level)}
-                    className="text-lg px-4 py-2"
-                  >
-                    {riskAssessment.risk_level.replace('_', ' ').toUpperCase()}
-                  </Badge>
                 </div>
-              </div>
+              </Section>
+            )}
 
-              {riskAssessment.signals && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-3">Signal Breakdown</h4>
-                  <div className="space-y-2">
-                    {Object.entries(riskAssessment.signals).map(([key, value]) => (
-                      <div key={key} className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
-                        <span className="text-sm text-gray-700 capitalize">{key.replace(/_/g, ' ')}</span>
-                        <span className={`text-sm font-semibold ${
-                          (value as number) >= 0.7 ? 'text-green-600' : (value as number) >= 0.5 ? 'text-yellow-600' : 'text-red-600'
-                        }`}>{Math.round((value as number) * 100)}%</span>
-                      </div>
-                    ))}
-                  </div>
+            {riskAssessment.concerns && riskAssessment.concerns.length > 0 && (
+              <Section title="Concerns">
+                <ul className="list-disc space-y-1 pl-5 text-sm text-fg2">
+                  {riskAssessment.concerns.map((concern: { description: string }, idx: number) => (
+                    <li key={idx}>{concern.description}</li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            <Banner tone="info" title="Suggested action">
+              {words(riskAssessment.recommended_action)}. A person decides what happens next.
+            </Banner>
+          </div>
+        )}
+      </Modal>
+
+      {/* Milestone Recording Modal */}
+      <Modal
+        open={milestoneModalOpen}
+        onOpenChange={setMilestoneModalOpen}
+        title="Record Milestones"
+        description={milestoneFellow ? `${milestoneFellow.name} · ${trackLabel(milestoneFellow.role)}` : undefined}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setMilestoneModalOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleSaveMilestones} disabled={savingMilestones} loading={savingMilestones}>
+              Save Milestones
+            </Button>
+          </>
+        }
+      >
+        {milestoneFellow && (
+          <div className="ml-grid" style={{ ['--min' as string]: '180px' }}>
+            {MILESTONE_FIELDS.map(({ key, label }) => (
+              <TextField
+                key={key}
+                label={label}
+                type="number"
+                step="0.1"
+                min="0"
+                max={key === 'final_score' ? 5 : 100}
+                value={(milestoneForm as any)[key]}
+                onChange={(e) => setMilestoneForm(prev => ({ ...prev, [key]: e.target.value }))}
+                placeholder={key === 'final_score' ? '0.0 to 5.0' : '0 to 100'}
+              />
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      {/* Fellow Detail Modal */}
+      <Modal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        title={detailFellow ? detailFellow.name : 'Fellow'}
+        description={detailFellow ? [detailFellow.email, trackLabel(detailFellow.role), teamName(detailFellow.team_id)].filter(Boolean).join(' · ') : undefined}
+        size="lg"
+        footer={<Button variant="secondary" onClick={() => setDetailModalOpen(false)}>Close</Button>}
+      >
+        {loadingDetail ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-fg2">
+            <AnimatedIcon name="loader" size={18} label="Loading" />
+            Loading details
+          </div>
+        ) : detailFellow ? (
+          <div className="ml-stack">
+            <div className="ml-cell-row">
+              <StateBadge value={detailFellow.status} tones={STATUS_TONE} />
+              {detailFellow.current_risk_level ? (
+                <StateBadge value={detailFellow.current_risk_level} tones={RISK_TONE} />
+              ) : (
+                <Badge tone="neutral">Risk not assessed</Badge>
+              )}
+            </div>
+
+            {/* Milestone Scores */}
+            <Section
+              title="Milestones"
+              description="Milestone scores out of 100; the final score is out of 5"
+              action={
+                <Button size="sm" variant="secondary" iconLeft="target" onClick={() => handleOpenMilestones(detailFellow)}>
+                  Record Milestones
+                </Button>
+              }
+            >
+              <div className="ml-grid" style={{ ['--min' as string]: '110px' }}>
+                {[
+                  { label: 'M1', value: detailFellow.milestone_1_score, isPct: true },
+                  { label: 'M2', value: detailFellow.milestone_2_score, isPct: true },
+                  { label: 'M3', value: detailFellow.milestone_3_score, isPct: true },
+                  { label: 'Final', value: detailFellow.final_score, isPct: false },
+                ].map(({ label, value, isPct }) => (
+                  <Metric
+                    key={label}
+                    label={label}
+                    value={value != null ? (isPct ? value : value.toFixed(1)) : '–'}
+                    unit={value != null ? (isPct ? '%' : ' / 5') : undefined}
+                  />
+                ))}
+                <Metric label="Warnings" value={detailFellow.warnings_count || 0} />
+              </div>
+            </Section>
+
+            {/* Risk History */}
+            <Section title="Risk history" description="One assessment per week">
+              {fellowRiskHistory.length === 0 ? (
+                <EmptyState icon="shield" title="No risk assessments yet">
+                  Use Assess Risk on this fellow to record the first one.
+                </EmptyState>
+              ) : (
+                <div className="ml-stack">
+                  {riskByWeek && (
+                    <LineChart
+                      labels={riskByWeek.labels}
+                      series={[{ name: 'Risk score', values: riskByWeek.values }]}
+                      min={0}
+                      max={1}
+                      ticks={4}
+                      height={150}
+                      label="Risk score by week"
+                    />
+                  )}
+                  <Timeline
+                    items={fellowRiskHistory.map((a) => ({
+                      title: `Week ${a.week} · ${words(a.risk_level)}`,
+                      time: a.assessed_at ? day(a.assessed_at) : undefined,
+                      body: `Risk score ${a.risk_score.toFixed(2)}${a.recommended_action ? ` · suggested action: ${words(a.recommended_action).toLowerCase()}` : ''}`,
+                      meta: a.action_taken ? `Action taken: ${words(a.action_taken)}` : undefined,
+                      icon: 'shield',
+                      tone: RISK_TONE[a.risk_level] || 'neutral',
+                    }))}
+                  />
                 </div>
               )}
+            </Section>
 
-              {riskAssessment.concerns && riskAssessment.concerns.length > 0 && (
-                <div>
-                  <h4 className="font-medium text-gray-900 mb-2">Concerns</h4>
-                  <ul className="list-disc list-inside space-y-1">
-                    {riskAssessment.concerns.map((concern: { description: string }, idx: number) => (
-                      <li key={idx} className="text-sm text-gray-700">{concern.description}</li>
+            {/* Attendance History */}
+            <Section title="Attendance" description="The twelve most recent meetings">
+              {fellowAttendance.length === 0 ? (
+                <EmptyState icon="calendar" title="No attendance records yet">
+                  Attendance appears once this fellow&apos;s team meetings are recorded.
+                </EmptyState>
+              ) : (
+                <div className="ml-stack">
+                  {(() => {
+                    const total = fellowAttendance.length;
+                    const present = fellowAttendance.filter(a => a.status === 'present').length;
+                    const late = fellowAttendance.filter(a => a.status === 'late').length;
+                    const veryLate = fellowAttendance.filter(a => a.status === 'very_late').length;
+                    const absent = fellowAttendance.filter(a => a.status === 'absent').length;
+                    const scoreMap: Record<string, number> = { present: 1.0, late: 0.8, very_late: 0.5, absent: 0.0, approved_absence: 0.7 };
+                    const avgScore = total > 0 ? fellowAttendance.reduce((sum, a) => sum + (scoreMap[a.status] ?? 0.5), 0) / total : 0;
+                    return (
+                      <div className="ml-grid" style={{ ['--min' as string]: '110px' }}>
+                        <Metric label="Present" value={present} />
+                        <Metric label="Late" value={late} />
+                        <Metric label="Very late" value={veryLate} />
+                        <Metric label="Absent" value={absent} />
+                        <Metric label="Score" value={Number((avgScore * 100).toFixed(0))} unit="%" />
+                      </div>
+                    );
+                  })()}
+                  <ul className="divide-y divide-line rounded-lg border border-line">
+                    {fellowAttendance.slice(0, 12).map((att) => (
+                      <li key={att.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <span className="ml-cell">
+                          <b>{att.meeting_type ? words(att.meeting_type) : 'Meeting'}</b>
+                          {att.scheduled_at ? <small className="ml-num">{day(att.scheduled_at)}</small> : null}
+                        </span>
+                        <Badge tone={ATTENDANCE_TONE[att.status] || 'neutral'} dot>
+                          {words(att.status)}
+                          {att.minutes_late ? ` (${att.minutes_late} min)` : ''}
+                        </Badge>
+                      </li>
                     ))}
                   </ul>
                 </div>
               )}
+            </Section>
 
-              <div className="rounded-lg bg-blue-50 p-4 border border-blue-200">
-                <p className="text-sm font-medium text-blue-900">Recommended Action</p>
-                <p className="mt-1 text-base font-semibold text-blue-700 capitalize">
-                  {riskAssessment.recommended_action.replace('_', ' ')}
-                </p>
-              </div>
-
-              <div className="text-sm text-gray-500">
-                Assessed: {new Date(riskAssessment.assessed_at).toLocaleString()}
-              </div>
-
-              <div className="flex justify-end pt-4 border-t">
-                <Button onClick={() => setModalOpen(false)}>Close</Button>
-              </div>
-            </div>
-          )}
-        </Modal>
-
-        {/* Milestone Recording Modal */}
-        <Modal
-          open={milestoneModalOpen}
-          onOpenChange={setMilestoneModalOpen}
-          title={milestoneFellow ? `Record Milestones - ${milestoneFellow.name}` : 'Record Milestones'}
-        >
-          {milestoneFellow && (
-            <div className="space-y-5">
-              <div className="rounded-lg bg-gray-50 p-3">
-                <p className="font-medium">{milestoneFellow.name}</p>
-                <p className="text-sm text-gray-600 capitalize">{milestoneFellow.role.replace('_', ' ')}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { key: 'milestone_1_score', label: 'Milestone 1 Score (%)' },
-                  { key: 'milestone_2_score', label: 'Milestone 2 Score (%)' },
-                  { key: 'milestone_3_score', label: 'Milestone 3 Score (%)' },
-                  { key: 'final_score', label: 'Final Score (0-5)' },
-                ].map(({ key, label }) => (
-                  <div key={key}>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max={key === 'final_score' ? 5 : 100}
-                      value={(milestoneForm as any)[key]}
-                      onChange={(e) => setMilestoneForm(prev => ({ ...prev, [key]: e.target.value }))}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      placeholder={key === 'final_score' ? '0.0 - 5.0' : '0 - 100'}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button variant="secondary" onClick={() => setMilestoneModalOpen(false)}>Cancel</Button>
-                <Button variant="primary" onClick={handleSaveMilestones} disabled={savingMilestones}>
-                  {savingMilestones ? 'Saving...' : 'Save Milestones'}
-                </Button>
-              </div>
-            </div>
-          )}
-        </Modal>
-
-        {/* Fellow Detail Modal */}
-        <Modal
-          open={detailModalOpen}
-          onOpenChange={setDetailModalOpen}
-          title={detailFellow ? `Fellow - ${detailFellow.name}` : 'Fellow Detail'}
-          size="lg"
-        >
-          {loadingDetail ? (
-            <div className="py-8 text-center text-gray-500">Loading details...</div>
-          ) : detailFellow ? (
-            <div className="space-y-6 max-h-[70vh] overflow-y-auto">
-              {/* Fellow Info Header */}
-              <div className="rounded-lg bg-gray-50 p-4">
-                <p className="text-lg font-semibold">{detailFellow.name}</p>
-                <p className="text-sm text-gray-600">{detailFellow.email}</p>
-                <div className="flex flex-wrap gap-2 mt-2">
-                  <Badge variant={getStatusBadgeVariant(detailFellow.status)}>{detailFellow.status}</Badge>
-                  <span className="capitalize text-sm text-gray-600">{detailFellow.role.replace('_', ' ')}</span>
-                  {detailFellow.current_risk_level && (
-                    <Badge variant={getRiskBadgeVariant(detailFellow.current_risk_level)}>
-                      {detailFellow.current_risk_level.replace('_', ' ')}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-
-              {/* Milestone Scores */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-gray-900">Milestone Progress</h4>
-                  <Button size="sm" variant="secondary" onClick={() => handleOpenMilestones(detailFellow)}>
-                    <TrendingUp className="mr-1 h-3 w-3" /> Record Milestones
-                  </Button>
-                </div>
-                <div className="grid grid-cols-5 gap-3">
-                  {[
-                    { label: 'M1', value: detailFellow.milestone_1_score, pct: true },
-                    { label: 'M2', value: detailFellow.milestone_2_score, pct: true },
-                    { label: 'M3', value: detailFellow.milestone_3_score, pct: true },
-                    { label: 'Final', value: detailFellow.final_score, pct: false },
-                  ].map(({ label, value, pct }) => (
-                    <div key={label} className="rounded-lg border p-3 text-center">
-                      <p className="text-sm text-gray-600">{label}</p>
-                      <p className={`text-2xl font-bold ${value != null ? (pct ? (value >= 70 ? 'text-green-600' : 'text-yellow-600') : (value >= 2.5 ? 'text-green-600' : 'text-red-600')) : 'text-gray-400'}`}>
-                        {value != null ? (pct ? `${value}%` : value.toFixed(1)) : '-'}
-                      </p>
-                    </div>
-                  ))}
-                  <div className="rounded-lg border p-3 text-center">
-                    <p className="text-sm text-gray-600">Warnings</p>
-                    <p className={`text-2xl font-bold ${detailFellow.warnings_count && detailFellow.warnings_count > 0 ? 'text-red-600' : 'text-gray-400'}`}>
-                      {detailFellow.warnings_count || 0}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Risk History */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-3">Risk Assessment History</h4>
-                {fellowRiskHistory.length === 0 ? (
-                  <p className="text-sm text-gray-500">No risk assessments recorded yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {fellowRiskHistory.map((assessment) => (
-                      <div key={assessment.id} className="flex items-center justify-between rounded-lg border p-3">
-                        <div className="flex items-center gap-3">
-                          <Badge variant="secondary">Week {assessment.week}</Badge>
-                          <Badge variant={getRiskBadgeVariant(assessment.risk_level)}>
-                            {assessment.risk_level.replace('_', ' ')}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-20 bg-gray-200 rounded-full h-2">
-                            <div
-                              className={`h-2 rounded-full ${
-                                assessment.risk_score < 0.25 ? 'bg-green-600' :
-                                assessment.risk_score < 0.5 ? 'bg-yellow-600' :
-                                assessment.risk_score < 0.75 ? 'bg-orange-600' : 'bg-red-600'
-                              }`}
-                              style={{ width: `${assessment.risk_score * 100}%` }}
-                            />
-                          </div>
-                          <span className="text-sm font-semibold">{assessment.risk_score.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Attendance History */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-3">Attendance History</h4>
-                {fellowAttendance.length === 0 ? (
-                  <p className="text-sm text-gray-500">No attendance records yet.</p>
-                ) : (
-                  <div>
-                    {/* Attendance summary */}
-                    {(() => {
-                      const total = fellowAttendance.length;
-                      const present = fellowAttendance.filter(a => a.status === 'present').length;
-                      const late = fellowAttendance.filter(a => a.status === 'late').length;
-                      const veryLate = fellowAttendance.filter(a => a.status === 'very_late').length;
-                      const absent = fellowAttendance.filter(a => a.status === 'absent').length;
-                      const scoreMap: Record<string, number> = { present: 1.0, late: 0.8, very_late: 0.5, absent: 0.0, approved_absence: 0.7 };
-                      const avgScore = total > 0 ? fellowAttendance.reduce((sum, a) => sum + (scoreMap[a.status] ?? 0.5), 0) / total : 0;
-                      return (
-                        <div className="grid grid-cols-5 gap-2 mb-3">
-                          <div className="rounded-lg bg-green-50 p-2 text-center">
-                            <p className="text-xs text-green-700">Present</p>
-                            <p className="text-lg font-bold text-green-600">{present}</p>
-                          </div>
-                          <div className="rounded-lg bg-yellow-50 p-2 text-center">
-                            <p className="text-xs text-yellow-700">Late</p>
-                            <p className="text-lg font-bold text-yellow-600">{late}</p>
-                          </div>
-                          <div className="rounded-lg bg-orange-50 p-2 text-center">
-                            <p className="text-xs text-orange-700">Very Late</p>
-                            <p className="text-lg font-bold text-orange-600">{veryLate}</p>
-                          </div>
-                          <div className="rounded-lg bg-red-50 p-2 text-center">
-                            <p className="text-xs text-red-700">Absent</p>
-                            <p className="text-lg font-bold text-red-600">{absent}</p>
-                          </div>
-                          <div className="rounded-lg bg-blue-50 p-2 text-center">
-                            <p className="text-xs text-blue-700">Score</p>
-                            <p className={`text-lg font-bold ${avgScore >= 0.9 ? 'text-green-600' : avgScore >= 0.7 ? 'text-yellow-600' : 'text-red-600'}`}>
-                              {(avgScore * 100).toFixed(0)}%
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    <div className="space-y-1 max-h-40 overflow-y-auto">
-                      {fellowAttendance.slice(0, 12).map((att) => (
-                        <div key={att.id} className="flex items-center justify-between rounded border px-3 py-1.5 text-sm">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-3 w-3 text-gray-400" />
-                            <span className="text-gray-600 capitalize">{att.meeting_type?.replace('_', ' ') || 'Meeting'}</span>
-                            {att.scheduled_at && (
-                              <span className="text-xs text-gray-400">{new Date(att.scheduled_at).toLocaleDateString()}</span>
-                            )}
-                          </div>
-                          <Badge
-                            variant={
-                              att.status === 'present' ? 'success' :
-                              att.status === 'late' ? 'warning' :
-                              att.status === 'very_late' ? 'warning' :
-                              att.status === 'absent' ? 'danger' : 'default'
-                            }
-                          >
-                            {att.status.replace('_', ' ')}
-                            {att.minutes_late ? ` (${att.minutes_late}m)` : ''}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Check-in History */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-3">Check-in History</h4>
-                {fellowCheckIns.length === 0 ? (
-                  <p className="text-sm text-gray-500">No check-ins submitted yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {fellowCheckIns.slice(0, 8).map((checkIn) => (
-                      <div key={checkIn.id} className="rounded-lg border p-3">
-                        <div className="flex items-center justify-between mb-1">
-                          <Badge variant="secondary">Week {checkIn.week}</Badge>
-                          <span className="text-xs text-gray-500">{new Date(checkIn.submitted_at).toLocaleDateString()}</span>
-                        </div>
-                        <div className="flex gap-4 text-sm text-gray-600">
-                          {checkIn.energy_level !== undefined && <span>Energy: {checkIn.energy_level}/10</span>}
-                          {checkIn.sentiment_score !== undefined && checkIn.sentiment_score !== null && <span>Sentiment: {checkIn.sentiment_score.toFixed(2)}</span>}
-                          {checkIn.self_assessment && <span className="capitalize">Self: {checkIn.self_assessment}</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-end pt-4 border-t">
-                <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>Close</Button>
-              </div>
-            </div>
-          ) : null}
-        </Modal>
-
-        {/* Edit Fellow Modal */}
-        <Modal
-          open={!!editFellow}
-          onOpenChange={(o) => { if (!o && !savingEdit) setEditFellow(null); }}
-          title={editFellow ? `Edit fellow - ${editFellow.name}` : 'Edit fellow'}
-        >
-          {editFellow && (
-            <form onSubmit={handleSaveEdit} className="space-y-5">
-              <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-900/50">
-                <p className="font-medium text-gray-900 dark:text-white">{editFellow.name}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  <span className="capitalize">{editFellow.role.replace(/_/g, ' ')}</span>
-                  {' · '}
-                  {cohorts.find(c => c.id === editFellow.cohort_id)?.name || 'Unknown cohort'}
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="fellow-status" className={editLabelClass}>Status</label>
-                  <select
-                    id="fellow-status"
-                    value={editForm.status}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, status: e.target.value }))}
-                    className={editInputClass}
-                  >
-                    {!FELLOW_STATUS_OPTIONS.some(o => o.value === editForm.status) && editForm.status && (
-                      <option value={editForm.status}>{editForm.status.replace(/_/g, ' ')}</option>
-                    )}
-                    {FELLOW_STATUS_OPTIONS.map(o => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="fellow-team" className={editLabelClass}>Team</label>
-                  <select
-                    id="fellow-team"
-                    value={editForm.team_id}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, team_id: e.target.value }))}
-                    className={editInputClass}
-                  >
-                    <option value="">No team</option>
-                    {editTeams.map(t => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                  </select>
-                  {editTeams.length === 0 && (
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">No teams in this cohort yet.</p>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  { key: 'milestone_1_score', label: 'Milestone 1 Score (%)' },
-                  { key: 'milestone_2_score', label: 'Milestone 2 Score (%)' },
-                  { key: 'milestone_3_score', label: 'Milestone 3 Score (%)' },
-                  { key: 'final_score', label: 'Final Score (0-5)' },
-                ].map(({ key, label }) => (
-                  <div key={key}>
-                    <label htmlFor={`fellow-${key}`} className={editLabelClass}>{label}</label>
-                    <input
-                      id={`fellow-${key}`}
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max={key === 'final_score' ? 5 : 100}
-                      value={(editForm as Record<string, string>)[key]}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, [key]: e.target.value }))}
-                      className={editInputClass}
-                      placeholder={key === 'final_score' ? '0.0 - 5.0' : '0 - 100'}
-                    />
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Leave a score blank to clear it.</p>
-              {editError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-                  {editError}
-                </div>
+            {/* Check-in History */}
+            <Section title="Check-ins" description="The eight most recent">
+              {fellowCheckIns.length === 0 ? (
+                <EmptyState icon="activity" title="No check-ins yet">
+                  Check-ins appear here once this fellow submits one.
+                </EmptyState>
+              ) : (
+                <Timeline
+                  items={fellowCheckIns.slice(0, 8).map((checkIn) => ({
+                    title: `Week ${checkIn.week} check-in`,
+                    time: day(checkIn.submitted_at),
+                    icon: 'activity',
+                    body: [
+                      checkIn.energy_level !== undefined ? `Energy ${checkIn.energy_level} / 10` : null,
+                      checkIn.sentiment_score !== undefined && checkIn.sentiment_score !== null ? `Sentiment ${checkIn.sentiment_score.toFixed(2)}` : null,
+                      checkIn.self_assessment ? `Self-assessment: ${words(checkIn.self_assessment).toLowerCase()}` : null,
+                    ].filter(Boolean).join(' · ') || undefined,
+                  }))}
+                />
               )}
-              <div className="flex justify-end gap-3 border-t pt-4 dark:border-gray-700">
-                <Button type="button" variant="secondary" onClick={() => setEditFellow(null)} disabled={savingEdit}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={savingEdit}>
-                  {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save changes
-                </Button>
-              </div>
-            </form>
-          )}
-        </Modal>
+            </Section>
+          </div>
+        ) : null}
+      </Modal>
 
-        <ConfirmDelete
-          open={!!deleteFellow}
-          onOpenChange={(o) => { if (!o) setDeleteFellow(null); }}
-          entity="fellow"
-          name={deleteFellow?.name}
-          details="The applicant record is kept."
-          onConfirm={() => fellowsAPI.delete(deleteFellow!.id)}
-          onDeleted={() => {
-            toast(`Deleted ${deleteFellow?.name ?? 'fellow'}`, 'success');
-            setDeleteFellow(null);
-            fetchFellows();
-          }}
-        />
-      </div>
+      {/* Edit Fellow Modal */}
+      <Modal
+        open={!!editFellow}
+        onOpenChange={(o) => { if (!o && !savingEdit) setEditFellow(null); }}
+        title="Edit Fellow"
+        description={
+          editFellow
+            ? `${editFellow.name} · ${trackLabel(editFellow.role)} · ${cohorts.find(c => c.id === editFellow.cohort_id)?.name || 'Unknown cohort'}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setEditFellow(null)} disabled={savingEdit}>
+              Cancel
+            </Button>
+            <Button type="submit" form="fellow-edit-form" variant="primary" disabled={savingEdit} loading={savingEdit}>
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        {editFellow && (
+          <form id="fellow-edit-form" onSubmit={handleSaveEdit} className="ml-stack">
+            <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+              <Select
+                id="fellow-status"
+                label="Status"
+                value={editForm.status}
+                onChange={(e) => setEditForm(prev => ({ ...prev, status: e.target.value }))}
+              >
+                {!FELLOW_STATUS_OPTIONS.some(o => o.value === editForm.status) && editForm.status && (
+                  <option value={editForm.status}>{words(editForm.status)}</option>
+                )}
+                {FELLOW_STATUS_OPTIONS.map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </Select>
+              <Select
+                id="fellow-team"
+                label="Team"
+                value={editForm.team_id}
+                onChange={(e) => setEditForm(prev => ({ ...prev, team_id: e.target.value }))}
+                help={editTeams.length === 0 ? 'No teams in this cohort yet.' : undefined}
+              >
+                <option value="">No team</option>
+                {editTeams.map(t => (
+                  <option key={t.id} value={t.id}>{t.name}</option>
+                ))}
+              </Select>
+            </div>
+            <div className="ml-grid" style={{ ['--min' as string]: '180px' }}>
+              {MILESTONE_FIELDS.map(({ key, label }) => (
+                <TextField
+                  key={key}
+                  id={`fellow-${key}`}
+                  label={label}
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max={key === 'final_score' ? 5 : 100}
+                  value={(editForm as Record<string, string>)[key]}
+                  onChange={(e) => setEditForm(prev => ({ ...prev, [key]: e.target.value }))}
+                  placeholder={key === 'final_score' ? '0.0 to 5.0' : '0 to 100'}
+                />
+              ))}
+            </div>
+            <p className="text-sm text-fg3">Leave a score blank to clear it.</p>
+            {editError && <Banner tone="danger" title="The fellow was not updated">{editError}</Banner>}
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmDelete
+        open={!!deleteFellow}
+        onOpenChange={(o) => { if (!o) setDeleteFellow(null); }}
+        entity="fellow"
+        name={deleteFellow?.name}
+        details="The applicant record is kept."
+        onConfirm={() => fellowsAPI.delete(deleteFellow!.id)}
+        onDeleted={() => {
+          toast(`Deleted ${deleteFellow?.name ?? 'fellow'}`, 'success');
+          setDeleteFellow(null);
+          fetchFellows();
+        }}
+      />
     </AppLayout>
   );
 }

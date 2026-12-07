@@ -1,0 +1,55 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mentorled</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg1); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; width: 960px; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; }
+  .ink { fill: var(--fg1); }
+  .brand { fill: var(--mtl-green-400); }
+  .deep { fill: var(--mtl-green-900); }
+  .tint { fill: var(--mtl-green-100); }
+  .blk { rx: var(--radius-lg); }
+  .bar { rx: var(--radius-xs); }
+  .done { fill: var(--success-mark); }
+  .now { fill: var(--fg1); }
+  .todo { fill: var(--bg-muted); }
+  .words { position: absolute; left: var(--space-6); bottom: var(--space-6); max-width: 440px; }
+  .name { margin: 0; font-family: var(--font-display); font-size: 80px; line-height: 76px; font-weight: 650; letter-spacing: -0.035em; color: var(--fg1); }
+  .tag { margin: var(--space-2) 0 0 3px; font-size: 14px; line-height: 20px; color: var(--fg3); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      fg1 176×256 bled off the top (the logo ink in light, its reverse in dark; largest) · mtl-green-400 160×160 (the logo green) · mtl-green-900 96×216 bleeding off the right edge · mtl-green-100 160×80 bled off the top (the one tint) — about 31% of 960×288
+  arrangement one tall ink slab with satellites, bottoms on one line space-12 above the edge, space-4 gutters
+  pattern     the six sprints, from "Six steps… the order is carried by the number": six space-2-tall bars at a space-20 pitch under the blocks, two done (success-mark), one current (fg1), three to come (bg-muted), as SprintSteps draws them
+  scales      sides in space-4 multiples; gutters space-4; bar height space-2, pitch space-20; corners radius-lg, bars radius-xs (half of space-2)
+-->
+<rect class="ink blk" x="16" y="-16" width="176" height="256" rx="12"/>
+<rect class="tint blk" x="208" y="-16" width="160" height="80" rx="12"/>
+<rect class="brand blk" x="208" y="80" width="160" height="160" rx="12"/>
+<rect class="deep blk" x="384" y="24" width="112" height="216" rx="12"/>
+<rect class="bar done" x="16" y="256" width="64" height="8" rx="4"/>
+<rect class="bar done" x="96" y="256" width="64" height="8" rx="4"/>
+<rect class="bar now" x="176" y="256" width="64" height="8" rx="4"/>
+<rect class="bar todo" x="256" y="256" width="64" height="8" rx="4"/>
+<rect class="bar todo" x="336" y="256" width="64" height="8" rx="4"/>
+<rect class="bar todo" x="416" y="256" width="64" height="8" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Mentorled</h1>
+<p class="tag">Work experience accelerator.</p>
+</div>
+</div>
+</body>
+</html>

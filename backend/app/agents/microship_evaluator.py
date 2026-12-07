@@ -1,9 +1,35 @@
 """Microship Challenge Evaluator using Claude AI."""
+import asyncio
 import os
+from app.config import settings
 import json
 import re
 from typing import Dict, Any
 from anthropic import Anthropic
+
+
+OUTPUT_SCHEMA = """Respond ONLY with valid JSON (no markdown, no code blocks):
+{
+    "scores": {
+        "technical_execution": <1-4>,
+        "execution_discipline": <1-4>,
+        "professional_behavior": <1-4>,
+        "instruction_following": <1-4>
+    },
+    "weighted_score": <calculated weighted average as decimal>,
+    "outcome": "<progress|borderline|do_not_progress>",
+    "evidence": {
+        "technical": "<specific observations about code quality, functionality, structure>",
+        "execution": "<observations about time management, scope decisions>",
+        "professional": "<observations about communication, acknowledgment timing>",
+        "instructions": "<observations about following submission guidelines>"
+    },
+    "disqualifiers": ["<list any disqualifiers>"] or null,
+    "strengths": ["<2-3 specific notable positives>"],
+    "concerns": ["<any red flags or areas of concern>"],
+    "confidence": <0.0-1.0, confidence in this evaluation>,
+    "reasoning": "<2-3 sentence overall assessment justifying the outcome>"
+}"""
 
 
 class MicroshipEvaluator:
@@ -16,7 +42,7 @@ class MicroshipEvaluator:
 
     def __init__(self):
         self.client = Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-        self.model = "claude-sonnet-4-20250514"
+        self.model = settings.DEFAULT_MODEL
 
     async def evaluate_code_submission(self, submission_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -154,7 +180,10 @@ EVALUATION CRITERIA:
    - All required sections included
    - Correct format/template used
 
-Respond with the same JSON structure as code evaluations."""
+Map the four criteria above onto the score keys in order: technical_execution, execution_discipline,
+professional_behavior, instruction_following.
+
+""" + OUTPUT_SCHEMA
 
         user_prompt = self._build_prd_evaluation_prompt(submission_data)
 
@@ -204,7 +233,10 @@ EVALUATION CRITERIA:
    - All required screens/flows
    - Correct deliverable format
 
-Respond with the same JSON structure as code evaluations."""
+Map the four criteria above onto the score keys in order: technical_execution, execution_discipline,
+professional_behavior, instruction_following.
+
+""" + OUTPUT_SCHEMA
 
         user_prompt = self._build_design_evaluation_prompt(submission_data)
 
@@ -299,7 +331,8 @@ Provide your evaluation in the required JSON format."""
 
     async def _call_claude(self, system_prompt: str, user_prompt: str) -> str:
         """Call Claude API and return response text."""
-        message = self.client.messages.create(
+        message = await asyncio.to_thread(
+            self.client.messages.create,
             model=self.model,
             max_tokens=2048,
             temperature=0.2,  # Low temperature for consistent scoring

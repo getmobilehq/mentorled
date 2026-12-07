@@ -504,6 +504,14 @@ async def submit_challenge(
 
     applicant = await _resolve_applicant_for_user(current_user, challenge.cohort_id, db)
 
+    # Applicants who were screened out, rejected or withdrew can't submit
+    applicant_status = getattr(applicant.status, "value", applicant.status)
+    if applicant_status in ("not_eligible", "rejected", "withdrawn"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your application is no longer active, so this challenge is closed to you",
+        )
+
     # Role gating: challenge must target this applicant's role (or all)
     if challenge.role_type not in ("all", applicant.role):
         raise HTTPException(

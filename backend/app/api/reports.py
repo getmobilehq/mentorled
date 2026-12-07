@@ -16,6 +16,7 @@ from app.models.fellow import Fellow
 from app.models.applicant import Applicant
 from app.models.risk_assessment import RiskAssessment
 from app.models.sprint import Sprint
+from app.models.team import Team
 from app.models.sprint_objective import SprintObjective
 from app.models.check_in import CheckIn
 from app.models.attendance import Attendance, AttendanceStatus
@@ -85,7 +86,7 @@ async def _build_cohort_report_data(cohort_id: UUID, db: AsyncSession) -> dict:
 
     # Sprint completion
     sprints_result = await db.execute(
-        select(Sprint).where(Sprint.cohort_id == cohort_id)
+        select(Sprint).join(Team, Sprint.team_id == Team.id).where(Team.cohort_id == cohort_id)
     )
     sprints = sprints_result.scalars().all()
     completed_sprints = len([s for s in sprints if s.status == "completed"])

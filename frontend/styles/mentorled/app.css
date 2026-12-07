@@ -1,0 +1,117 @@
+/*
+ * App extensions to the Mentorled components. Tokens only: every value here is a
+ * token from tokens.css or a duration/ease from components.css.
+ */
+
+/* ---------- page ---------- */
+.app-page { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.app-page > * { min-width: 0; }
+
+/* ---------- top bar ---------- */
+.app-live { display: inline-flex; width: 28px; justify-content: center; }
+.app-live__off { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--neutral-mark); }
+
+.app-pop { position: relative; display: inline-flex; }
+.app-pop__panel {
+  position: absolute; top: calc(100% + var(--space-2)); right: 0; z-index: 60;
+  width: 248px; background: var(--bg-raised); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); overflow: hidden;
+  animation: app-fade var(--dur-2) var(--ease-out) both;
+}
+.app-pop__panel--wide { width: min(380px, calc(100vw - 32px)); }
+.app-pop__head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-soft); }
+.app-pop__head h3 { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--fg1); }
+.app-pop__list { max-height: 400px; overflow-y: auto; }
+.app-pop__empty { margin: 0; padding: var(--space-8) var(--space-6); text-align: center; font-size: 14px; line-height: 22px; color: var(--fg3); }
+.app-pop__foot { display: flex; justify-content: center; padding: var(--space-2); border-top: 1px solid var(--border-soft); }
+.app-pop__who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-4); border-bottom: 1px solid var(--border-soft); }
+.app-pop__who b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--fg1); }
+.app-pop__who span { font-size: 13px; line-height: 18px; color: var(--fg3); margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+
+.app-notif { display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--border-soft); background: transparent; text-align: left; color: var(--fg2); cursor: pointer; font-family: var(--font-sans); transition: background var(--dur-1) var(--ease-out); }
+.app-notif:hover { background: var(--bg-sunken); }
+.app-notif:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.app-notif .ml-icon { margin-top: 2px; color: var(--fg3); }
+.app-notif__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-notif__text b { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--fg1); }
+.app-notif.is-unread .app-notif__text b { font-weight: 600; }
+.app-notif__text span { font-size: 13px; line-height: 18px; color: var(--fg3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.app-notif__text time { font-family: var(--font-mono); font-size: 11px; line-height: 16px; color: var(--fg3); }
+.app-notif__dot { flex: none; margin-top: 8px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--info-mark); }
+
+.app-user { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-2); padding: 4px var(--space-2) 4px 4px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--fg2); cursor: pointer; font-family: var(--font-sans); transition: background var(--dur-2) var(--ease-out); }
+.app-user:hover { background: var(--bg-muted); }
+.app-user__text { display: flex; flex-direction: column; text-align: left; font-size: 13px; line-height: 16px; }
+.app-user__text b { font-weight: 600; color: var(--fg1); }
+.app-user__text small { font-size: 12px; color: var(--fg3); }
+@container app (max-width: 900px) { .app-user__text { display: none; } }
+
+.app-menuitem { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-4); border: 0; background: transparent; color: var(--fg1); font-family: var(--font-sans); font-size: 14px; line-height: 22px; text-align: left; cursor: pointer; transition: background var(--dur-1) var(--ease-out); }
+.app-menuitem:hover { background: var(--bg-sunken); }
+.app-menuitem:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.app-menuitem:last-child { margin-bottom: var(--space-2); }
+.app-menuitem .ml-icon { color: var(--fg3); }
+
+/* ---------- motion ---------- */
+@keyframes app-fade { from { opacity: 0; } to { opacity: 1; } }
+.app-fade { animation: app-fade var(--dur-3) var(--ease-out) both; }
+
+/* ---------- card (the ml-card look for wrapped legacy content) ---------- */
+.app-card { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.app-card--pad { padding: var(--space-6); }
+.app-card.is-clickable { cursor: pointer; transition: border-color var(--dur-2) var(--ease-out); }
+.app-card.is-clickable:hover { border-color: var(--border-strong); }
+.app-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-5) var(--space-6) 0; }
+.app-card__title { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 600; color: var(--fg1); }
+.app-card__desc { margin: 2px 0 0; font-size: 14px; line-height: 22px; color: var(--fg3); }
+.app-card__body { padding: var(--space-5) var(--space-6) var(--space-6); }
+
+/* ---------- legacy table (components/ui/Table) on system tokens ---------- */
+.app-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.app-table thead th { background: var(--bg-muted); color: var(--fg3); font-size: 13px; line-height: 18px; font-weight: 600; text-align: left; padding: var(--space-3) var(--space-4); white-space: nowrap; }
+.app-table tbody td { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-soft); color: var(--fg2); vertical-align: middle; }
+.app-table tbody tr { transition: background var(--dur-1) var(--ease-out); }
+.app-table tbody tr:hover { background: var(--bg-sunken); }
+.app-table tbody tr.is-clickable { cursor: pointer; }
+.app-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-raised); }
+
+/* ---------- toast ---------- */
+.app-toasts { position: fixed; right: var(--space-6); bottom: var(--space-6); z-index: 100; display: flex; flex-direction: column; gap: var(--space-2); width: min(380px, calc(100vw - 32px)); }
+.app-toasts .ml-banner { box-shadow: var(--shadow-raised); animation: app-fade var(--dur-2) var(--ease-out) both; }
+
+/* ---------- dashboard ---------- */
+.app-todo { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.app-todo .ml-todo__row:first-child { border-top: 0; }
+.app-recent .ml-table__bar { display: none; }
+
+/* ---------- login ---------- */
+.app-auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
+.app-auth__side { background: var(--bg-inverse); color: var(--fg-inverse); padding: var(--space-12); display: flex; flex-direction: column; justify-content: space-between; }
+.app-auth__side h2 { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--fg-inverse); max-width: 18ch; }
+.app-auth__side p { margin: var(--space-4) 0 0; font-size: 16px; line-height: 26px; color: var(--fg-inverse-2); max-width: 44ch; }
+.app-auth__side small { font-family: var(--font-mono); font-size: 11px; line-height: 16px; color: var(--fg-inverse-2); }
+.app-auth__main { display: flex; align-items: center; justify-content: center; padding: var(--space-8) var(--space-6); }
+.app-auth__form { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: var(--space-5); }
+.app-auth__form h1 { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--fg1); }
+.app-auth__form > p { margin: calc(var(--space-3) * -1) 0 0; color: var(--fg2); font-size: 16px; line-height: 26px; }
+.app-auth__form .ml-btn { width: 100%; }
+.app-auth__logo { display: none; }
+@media (max-width: 900px) {
+  .app-auth { grid-template-columns: 1fr; }
+  .app-auth__side { display: none; }
+  .app-auth__logo { display: block; margin-bottom: var(--space-4); }
+}
+.app-dialog--xl { width: 960px; }
+
+/* ---------- search input with clear ---------- */
+.app-searchinput { position: relative; display: flex; align-items: center; }
+.app-searchinput .ml-search { width: 100%; }
+.app-searchinput .ml-search input { width: 100%; padding-right: 36px; }
+.app-searchinput > .ml-iconbtn { position: absolute; right: 4px; }
+
+/* ---------- gestures ---------- */
+/* A call to action nudges its arrow on hover (AnimatedIcon "arrow" behaviour, in CSS for buttons). */
+.app-cta:hover:not(:disabled) > .ml-icon:last-child { animation: ml-nudge 1200ms var(--ease-std) infinite; }
+/* Every Mentorled Button with a trailing arrow gets the same nudge. */
+.ml-btn:hover:not(:disabled) > .ml-icon:last-child:not(:first-child) { animation: ml-nudge 1200ms var(--ease-std) infinite; }
+@media (prefers-reduced-motion: reduce) { .app-cta:hover > .ml-icon, .ml-btn:hover > .ml-icon { animation: none !important; } }

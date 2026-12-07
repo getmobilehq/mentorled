@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--fg2); }
+.field input, .field select { font-family: var(--font-sans); font-size: 14px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid #E3D6BF; background: #fff; outline: none; color: var(--fg1); }
+.field input.focus { border-color: #3FAE57; box-shadow: 0 0 0 3px rgba(63,174,87,.25); }
+.field input.error { border-color: #C8412C; }
+.field .help { font-family: var(--font-sans); font-size: 12px; color: var(--fg3); }
+.field .help.err { color: #C8412C; }
+.checkrow { display: flex; align-items: center; gap: 10px; font-family: var(--font-sans); font-size: 14px; color: var(--fg1); }
+.chk { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #E3D6BF; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.chk.on { background: #3FAE57; border-color: #3FAE57; }
+.chk.on svg { stroke: #fff; }
+</style>
+<div class="grid">
+  <div class="field"><label>Full name</label><input value="Chinonso A."></div>
+  <div class="field"><label>Email</label><input class="focus" value="chinonso@gmail.com"></div>
+  <div class="field"><label>Track</label><select><option>Frontend Developer</option></select></div>
+  <div class="field"><label>GitHub URL</label><input class="error" value="not-a-url"><div class="help err">That doesn't look like a URL.</div></div>
+</div>
+<div style="display:flex; gap:22px; margin-top:14px;">
+  <div class="checkrow"><span class="chk on"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 10 18 20 6"/></svg></span> Available full-time for 12 weeks</div>
+  <div class="checkrow"><span class="chk"></span> Open to relocation</div>
+</div>

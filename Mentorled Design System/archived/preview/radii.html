@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+.row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+.tile { aspect-ratio: 1; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.tile .n { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--mtl-clay-500); }
+.tile .t { font-family: var(--font-mono); font-size: 10px; color: var(--fg3); }
+</style>
+<div class="row">
+  <div class="tile" style="border-radius:4px"><div class="n">4</div><div class="t">xs</div></div>
+  <div class="tile" style="border-radius:8px"><div class="n">8</div><div class="t">sm</div></div>
+  <div class="tile" style="border-radius:12px"><div class="n">12</div><div class="t">md · btn</div></div>
+  <div class="tile" style="border-radius:18px"><div class="n">18</div><div class="t">lg · card</div></div>
+  <div class="tile" style="border-radius:24px"><div class="n">24</div><div class="t">xl · hero</div></div>
+  <div class="tile" style="border-radius:32px"><div class="n">32</div><div class="t">2xl</div></div>
+  <div class="tile" style="border-radius:999px"><div class="n">∞</div><div class="t">pill</div></div>
+</div>

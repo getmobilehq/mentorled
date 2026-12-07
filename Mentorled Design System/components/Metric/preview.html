@@ -1,0 +1,17 @@
+<!-- @dsCard group="Platform" height=224 width=960 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Metric — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-grid', style: { '--min': '240px' } },
+  h(M.Metric, { label: 'Total applications', value: 550, note: '103 pledged full-time commitment' }, h(M.Sparkline, { values: [31, 190, 238, 59, 32], label: 'Applications per intake' })),
+  h(M.Metric, { label: 'Alumni', value: 59, note: 'Graduated fellows across 6 tracks' }),
+  h(M.Metric, { label: 'Selection rate', value: 55.8, unit: '%', note: '274 of 491 screened applicants progressed' }, h(M.ProgressBar, { value: 55.8, size: 'sm', label: 'Selection rate', className: 'ml-progress--bare' }))));
+</script>
+</body>
+</html>

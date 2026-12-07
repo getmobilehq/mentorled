@@ -1,78 +1,66 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowUpRight, GraduationCap, RefreshCw, Target, Users, BarChart3, ListChecks, FileCheck2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { analyticsAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import type { DashboardOverview } from '@/types';
-import { MetricCard, Sparkline, ProgressBar } from '@/components/dashboard/MetricCard';
-import { TrackBarChart, OutcomeDonut } from '@/components/dashboard/Charts';
-import { trackMeta } from '@/components/dashboard/theme';
-import { RecentSubmissions } from '@/components/dashboard/RecentSubmissions';
+import { day, trackLabel } from '@/lib/labels';
+import {
+  AnimatedIcon,
+  Banner,
+  BarChart,
+  Button,
+  DataTable,
+  DonutChart,
+  EmptyState,
+  Metric,
+  PageHeader,
+  ProgressBar,
+  Section,
+  Sparkline,
+  StatusBadge,
+  SubmissionLink,
+} from '@/components/mentorled';
 
 const REFRESH_MS = 60_000;
+
+const OUTCOME_TONE: Record<string, 'success' | 'info' | 'warning' | 'neutral' | 'danger'> = {
+  Accepted: 'success',
+  Shortlisted: 'info',
+  'In review': 'warning',
+  'Not selected': 'neutral',
+  Withdrawn: 'neutral',
+};
+
+const SUBMISSION_STATUS: Record<string, string> = {
+  progress: 'accepted',
+  borderline: 'pending',
+  do_not_progress: 'not_selected',
+};
+const SUBMISSION_LABEL: Record<string, string> = {
+  progress: 'Progress',
+  borderline: 'Borderline',
+  do_not_progress: 'Not progressing',
+};
 
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function Section({
-  title,
-  subtitle,
-  icon: Icon,
-  action,
-  delay = 0,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  icon: React.ElementType;
-  action?: React.ReactNode;
-  delay?: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="animate-fade-up" style={{ animationDelay: `${delay}ms` }}>
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <Icon className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
-            {subtitle && <p className="text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>}
-          </div>
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Panel({ title, subtitle, children, delay = 0 }: { title: string; subtitle?: string; children: React.ReactNode; delay?: number }) {
-  return (
-    <div
-      className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-sm transition-shadow duration-300 hover:shadow-lg dark:border-gray-700/80 dark:bg-gray-800 animate-fade-up"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <div className="mb-5">
-        <h3 className="font-semibold text-gray-900 dark:text-white">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
+type Row = DashboardOverview['recent_submissions'][number];
 
 export default function Dashboard() {
+  const router = useRouter();
   const { user } = useAuth();
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [justRefreshed, setJustRefreshed] = useState(0);
 
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -81,9 +69,10 @@ export default function Dashboard() {
       setData(res.data);
       setError(null);
       setUpdatedAt(new Date());
+      if (manual) setJustRefreshed((n) => n + 1);
     } catch (e) {
       console.error('Error loading dashboard overview:', e);
-      setError('Could not load dashboard data. Is the backend running?');
+      setError('The dashboard could not reach the server. Check that the backend is running, then refresh.');
     } finally {
       setRefreshing(false);
     }
@@ -95,165 +84,186 @@ export default function Dashboard() {
     return () => clearInterval(id);
   }, [load]);
 
-  const firstName = (user as { full_name?: string; username?: string } | null)?.full_name?.split(' ')[0]
-    || (user as { username?: string } | null)?.username;
+  const firstName = user?.full_name?.split(' ')[0];
+
+  if (!data && !error) {
+    return (
+      <AppLayout>
+        <PageSkeleton />
+      </AppLayout>
+    );
+  }
+
+  const m = data?.metrics;
+  const waiting = data?.waiting;
+  const todo = waiting
+    ? ([
+        [waiting.to_screen, waiting.to_screen === 1 ? 'application is waiting to be screened' : 'applications are waiting to be screened', 'Screen', 'zap', '/screening'],
+        [waiting.to_decide, waiting.to_decide === 1 ? 'applicant has finished the microship and needs a decision' : 'applicants have finished the microship and need a decision', 'Review', 'clipboard', '/microship'],
+        [waiting.unreviewed_submissions, waiting.unreviewed_submissions === 1 ? 'submission is waiting for an evaluation' : 'submissions are waiting for an evaluation', 'Evaluate', 'target', '/challenges'],
+      ] as const).filter((t) => t[0] > 0)
+    : [];
+
+  const columns = [
+    {
+      key: 'name',
+      label: 'Applicant',
+      sortable: true,
+      render: (r: Row) => (
+        <span className="ml-cell">
+          <b>{r.name}</b>
+          {r.email ? <small>{r.email}</small> : null}
+        </span>
+      ),
+    },
+    { key: 'track', label: 'Track', sortable: true, render: (r: Row) => trackLabel(r.track), export: (r: Row) => trackLabel(r.track) },
+    { key: 'challenge', label: 'Challenge', sortable: true },
+    {
+      key: 'submitted_at',
+      label: 'Submitted',
+      sortable: true,
+      render: (r: Row) => (
+        <span className="ml-num">
+          {day(r.submitted_at)}
+          {r.on_time === false ? <> · <StatusBadge status="late" /></> : null}
+        </span>
+      ),
+    },
+    {
+      key: 'submission_url',
+      label: 'Submission',
+      render: (r: Row) => (r.submission_url ? <SubmissionLink url={r.submission_url} compact /> : <span className="text-gray-500">Not supplied</span>),
+    },
+    {
+      key: 'outcome',
+      label: 'Evaluation',
+      align: 'right' as const,
+      sortable: true,
+      render: (r: Row) =>
+        r.outcome ? (
+          <span className="ml-cell-row" style={{ justifyContent: 'flex-end' }}>
+            <StatusBadge status={SUBMISSION_STATUS[r.outcome]} label={SUBMISSION_LABEL[r.outcome]} />
+            {r.score != null ? <span className="ml-num text-sm">{Number(r.score).toFixed(1)} / 4</span> : null}
+          </span>
+        ) : (
+          <StatusBadge status="pending" label="Awaiting review" />
+        ),
+      export: (r: Row) => (r.outcome ? SUBMISSION_LABEL[r.outcome] : 'Awaiting review'),
+    },
+  ];
 
   return (
     <AppLayout>
-      {!data && !error ? (
-        <PageSkeleton />
-      ) : (
-        <div className="space-y-10">
-          {/* Hero */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#23292E] via-[#1f3a33] to-[#2b6b4a] px-6 py-8 text-white shadow-xl sm:px-10 animate-fade-up">
-            <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-brand-green/30 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl" />
-            <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="flex items-center gap-2 text-sm font-medium text-emerald-200">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
-                  </span>
-                  Live programme data
-                </p>
-                <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                  {greeting()}{firstName ? `, ${firstName}` : ''}
-                </h1>
-                <p className="mt-2 max-w-xl text-white/70">
-                  {data
-                    ? `${data.metrics.total_applications.toLocaleString()} applications, ${data.metrics.alumni} alumni and ${data.metrics.cohorts} cohorts across ${data.metrics.tracks} tracks.`
-                    : 'MentorLed programme overview'}
-                </p>
+      <PageHeader
+        title={`${greeting()}${firstName ? `, ${firstName}` : ''}`}
+        description={
+          m ? `${m.total_applications.toLocaleString('en-GB')} applications, ${m.alumni} alumni and ${m.cohorts} cohorts across ${m.tracks} tracks.` : undefined
+        }
+        meta={
+          updatedAt ? (
+            <>
+              <AnimatedIcon name="live" size={14} label="Live data" />
+              Live programme data · updated {updatedAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+              {justRefreshed ? <AnimatedIcon key={justRefreshed} name="check" size={14} label="Refreshed" /> : null}
+            </>
+          ) : undefined
+        }
+        actions={
+          <Button variant="secondary" onClick={() => load(true)} disabled={refreshing} className="app-refresh">
+            <span className="ml-cell-row">
+              <AnimatedIcon name="refresh" size={18} play={refreshing} />
+              Refresh
+            </span>
+          </Button>
+        }
+      />
+
+      {error && (
+        <Banner tone="danger" title="Dashboard data is out of date" action={<Button size="sm" variant="secondary" onClick={() => load(true)}>Try Again</Button>}>
+          {error}
+        </Banner>
+      )}
+
+      {data && m && (
+        <>
+          {/* Lead with the work that is waiting */}
+          <Section title="Waiting for you" description="Work that moves applicants forward" flush>
+            {todo.length ? (
+              <div className="ml-todo">
+                {todo.map(([n, text, action, icon, href]) => (
+                  <div className="ml-todo__row" key={text}>
+                    <b>{n.toLocaleString('en-GB')}</b>
+                    <span>{text}</span>
+                    <Button size="sm" variant="secondary" iconLeft={icon} onClick={() => router.push(href)}>
+                      {action}
+                    </Button>
+                  </div>
+                ))}
               </div>
-              <div className="flex items-center gap-3">
-                {updatedAt && (
-                  <span className="text-xs text-white/60">
-                    Updated {updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  </span>
-                )}
-                <button
-                  onClick={() => load(true)}
-                  disabled={refreshing}
-                  className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur transition-all hover:bg-white/20 active:scale-95 disabled:opacity-60"
-                >
-                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-                  Refresh
-                </button>
-              </div>
-            </div>
+            ) : (
+              <EmptyState icon="check-circle" title="Nothing is waiting">
+                Every application has been screened and every submission evaluated.
+              </EmptyState>
+            )}
+          </Section>
+
+          {/* Headline numbers */}
+          <div className="ml-grid" style={{ ['--min' as string]: '240px' }}>
+            <Metric label="Total applications" value={m.total_applications} note={`${m.committed.toLocaleString('en-GB')} pledged full-time commitment`}>
+              {data.applications_by_month.length > 1 ? (
+                <Sparkline values={data.applications_by_month.map((x) => x.count)} label="Applications per month" />
+              ) : null}
+            </Metric>
+            <Metric label="Alumni" value={m.alumni} note={`Graduated fellows across ${data.by_track.filter((t) => t.alumni > 0).length} tracks`} />
+            <Metric label="Selection rate" value={m.selection_rate} unit="%" note={`${m.selected.toLocaleString('en-GB')} of ${m.decided.toLocaleString('en-GB')} screened applicants progressed`}>
+              <ProgressBar value={m.selection_rate} size="sm" name="Selection rate" />
+            </Metric>
           </div>
 
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-              {error}
-            </div>
-          )}
+          {/* Charts */}
+          <div className="ml-grid" style={{ ['--min' as string]: '340px' }}>
+            <Section title="Applications by track" description={`${m.total_applications.toLocaleString('en-GB')} applications against ${m.alumni} alumni`}>
+              <BarChart
+                data={data.by_track.map((t) => ({ label: trackLabel(t.track), value: t.applications, value2: t.alumni }))}
+                series={['Applications', 'Alumni']}
+                height={220}
+                label="Applications and alumni by track"
+              />
+            </Section>
+            <Section title="Screening outcomes" description="Every applicant, by current decision">
+              <DonutChart
+                segments={data.outcomes.map((o) => ({ label: o.label, value: o.value, tone: OUTCOME_TONE[o.label] || 'neutral' }))}
+                centerLabel="applicants"
+                label="Screening outcomes"
+              />
+            </Section>
+          </div>
 
-          {data && (
-            <>
-              {/* Section 1 — headline metrics */}
-              <Section title="Programme at a glance" subtitle="Headline numbers across every cohort" icon={Target} delay={100}>
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                  <MetricCard
-                    label="Total applications"
-                    value={data.metrics.total_applications}
-                    icon={Users}
-                    gradient="from-violet-500 to-fuchsia-500"
-                    accent="#8b5cf6"
-                    caption={
-                      <>
-                        <span className="font-semibold text-violet-600 dark:text-violet-400">{data.metrics.committed}</span> pledged full-time commitment
-                      </>
-                    }
-                    footer={<Sparkline data={data.applications_by_month.map((m) => m.count)} color="#8b5cf6" />}
-                    delay={150}
-                  />
-                  <MetricCard
-                    label="Alumni"
-                    value={data.metrics.alumni}
-                    icon={GraduationCap}
-                    gradient="from-emerald-500 to-teal-500"
-                    accent="#10b981"
-                    caption={<>Graduated fellows across {data.by_track.filter((t) => t.alumni > 0).length} tracks</>}
-                    footer={
-                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
-                        {data.by_track
-                          .filter((t) => t.alumni > 0)
-                          .map((t, i) => (
-                            <div
-                              key={t.track}
-                              title={`${trackMeta(t.track).label}: ${t.alumni}`}
-                              className="h-full origin-left animate-grow-right transition-opacity hover:opacity-80"
-                              style={{
-                                width: `${(t.alumni / Math.max(data.metrics.alumni, 1)) * 100}%`,
-                                background: trackMeta(t.track).color,
-                                animationDelay: `${300 + i * 80}ms`,
-                              }}
-                            />
-                          ))}
-                      </div>
-                    }
-                    delay={250}
-                  />
-                  <MetricCard
-                    label="Selection rate"
-                    value={data.metrics.selection_rate}
-                    decimals={1}
-                    suffix="%"
-                    icon={FileCheck2}
-                    gradient="from-sky-500 to-blue-600"
-                    accent="#0ea5e9"
-                    caption={
-                      <>
-                        <span className="font-semibold text-sky-600 dark:text-sky-400">{data.metrics.selected}</span> of {data.metrics.decided} screened applicants progressed
-                      </>
-                    }
-                    footer={<ProgressBar percent={data.metrics.selection_rate} gradient="from-sky-400 to-blue-600" />}
-                    delay={350}
-                  />
-                </div>
-              </Section>
-
-              {/* Section 2 — charts */}
-              <Section title="Pipeline insights" subtitle="Where applicants come from and how screening lands" icon={BarChart3} delay={200}>
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-                  <div className="lg:col-span-3">
-                    <Panel title="Applications by track" subtitle="Hover a bar to see alumni per track" delay={300}>
-                      <TrackBarChart data={data.by_track} />
-                    </Panel>
-                  </div>
-                  <div className="lg:col-span-2">
-                    <Panel title="Screening outcomes" subtitle="Every applicant, by current decision" delay={400}>
-                      <OutcomeDonut data={data.outcomes} />
-                    </Panel>
-                  </div>
-                </div>
-              </Section>
-
-              {/* Section 3 — recent submissions */}
-              <Section
-                title="Recent submissions"
-                subtitle="The five latest challenge submissions"
-                icon={ListChecks}
-                delay={300}
-                action={
-                  <Link
-                    href="/challenges"
-                    className="group inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
-                  >
-                    View all
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </Link>
-                }
-              >
-                <div className="rounded-2xl border border-gray-200/80 bg-white px-6 pb-2 shadow-sm dark:border-gray-700/80 dark:bg-gray-800">
-                  <RecentSubmissions rows={data.recent_submissions} />
-                </div>
-              </Section>
-            </>
-          )}
-        </div>
+          {/* Recent submissions */}
+          <Section
+            title="Recent submissions"
+            description="The five latest challenge submissions"
+            flush
+            action={
+              <Button variant="ghost" size="sm" iconRight="arrow-right" className="app-cta" onClick={() => router.push('/challenges')}>
+                View All
+              </Button>
+            }
+          >
+            <DataTable
+              className="app-recent"
+              columns={columns}
+              rows={data.recent_submissions}
+              search={false}
+              pageSize={5}
+              empty={
+                <EmptyState icon="file" title="No submissions yet">
+                  Challenge submissions appear here as applicants send them in.
+                </EmptyState>
+              }
+            />
+          </Section>
+        </>
       )}
     </AppLayout>
   );

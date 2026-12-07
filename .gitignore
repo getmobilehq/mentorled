@@ -58,3 +58,8 @@ docker-compose.override.yml
 # Alembic
 alembic/versions/*.pyc
 backups/
+
+# Local-only: real PII spreadsheets, scratch material, build cache
+reference/
+additional/
+frontend/tsconfig.tsbuildinfo

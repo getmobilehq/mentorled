@@ -3,19 +3,38 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { cohortsAPI } from '@/lib/api';
+import { day } from '@/lib/labels';
 import {
-  CheckCircle, ChevronRight, ChevronLeft, Calendar,
-  Flag, Users, Rocket,
-} from 'lucide-react';
+  AnimatedIcon,
+  Banner,
+  Button,
+  Icon,
+  Metric,
+  PageHeader,
+  Section,
+  TextField,
+} from '@/components/mentorled';
 
 const STEPS = [
-  { key: 'cohort', label: 'Cohort Details', icon: Calendar },
-  { key: 'challenges', label: 'Challenge Planning', icon: Flag },
-  { key: 'teams', label: 'Team Formation', icon: Users },
-  { key: 'launch', label: 'Review & Launch', icon: Rocket },
+  { key: 'cohort', label: 'Cohort Details', icon: 'calendar' },
+  { key: 'challenges', label: 'Challenge Planning', icon: 'flag' },
+  { key: 'teams', label: 'Team Formation', icon: 'users' },
+  { key: 'launch', label: 'Review and Launch', icon: 'zap' },
+];
+
+const CHALLENGE_KINDS = [
+  { title: 'Screening challenge', text: 'Initial skills assessment for applicants' },
+  { title: 'Microship challenge', text: 'In-depth project submission' },
+  { title: 'Track challenges', text: 'Role-specific track assignments' },
+];
+
+const NEXT_STEPS = [
+  'Create challenges on the Challenges page',
+  'Import or add applicants through Bulk Operations',
+  'Run screening evaluations',
+  'Accept fellows and form teams',
+  'Activate the cohort to begin the programme',
 ];
 
 export default function OnboardingPage() {
@@ -71,181 +90,178 @@ export default function OnboardingPage() {
 
   return (
     <AppLayout>
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">New Cohort Setup</h1>
-          <p className="text-sm text-gray-600 mt-1">Follow the steps to set up a new cohort</p>
-        </div>
+      <PageHeader
+        title="New Cohort Setup"
+        description="Follow the steps to set up a new cohort."
+        meta={<span className="ml-num">Step {String(step + 1).padStart(2, '0')} / {String(STEPS.length).padStart(2, '0')}</span>}
+      />
 
-        {/* Progress */}
-        <div className="flex items-center gap-2">
+      <div className="ml-stack" style={{ maxWidth: 820 }}>
+        {/* Progress: a numbered step list; finished steps can be revisited */}
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Setup steps">
           {STEPS.map((s, i) => {
-            const Icon = s.icon;
             const done = i < step;
             const active = i === step;
             return (
-              <React.Fragment key={s.key}>
-                {i > 0 && (
-                  <div className={`flex-1 h-0.5 ${done ? 'bg-green-500' : 'bg-gray-200'}`} />
-                )}
+              <li key={s.key}>
                 <button
+                  type="button"
                   onClick={() => i <= step && setStep(i)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    active ? 'bg-green-50 text-green-700 border border-green-200' :
-                    done ? 'text-green-600' : 'text-gray-400'
+                  disabled={i > step}
+                  aria-current={active ? 'step' : undefined}
+                  className={`flex w-full items-center gap-3 rounded-lg border bg-raised px-3 py-2.5 text-left text-sm transition-colors disabled:cursor-default ${
+                    active ? 'border-fg1 text-fg1' : done ? 'border-line text-fg1 hover:bg-sunken' : 'border-line text-fg3'
                   }`}
                 >
-                  {done ? (
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                  ) : (
-                    <Icon className="h-4 w-4" />
-                  )}
-                  <span className="hidden sm:inline">{s.label}</span>
+                  <span
+                    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border text-xs ${
+                      done ? 'border-fg1 bg-fg1 text-raised' : active ? 'border-fg1' : 'border-line'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {done ? <Icon name="check" size={14} strokeWidth={2.5} /> : <span className="ml-num">{i + 1}</span>}
+                  </span>
+                  <span className="font-medium">{s.label}</span>
+                  <span className="sr-only">{done ? ' (done)' : active ? ' (current)' : ''}</span>
                 </button>
-              </React.Fragment>
+              </li>
             );
           })}
-        </div>
+        </ol>
 
         {/* Step 1: Cohort Details */}
         {step === 0 && (
-          <Card>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Cohort Details</h2>
+          <Section title="Cohort details" description="Name the cohort and set its dates. You can change these later." className="app-fade">
             {cohortCreated ? (
-              <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                  <p className="font-medium text-green-700">Cohort "{cohortName}" created successfully!</p>
-                </div>
-                <p className="text-sm text-green-600 mt-1">You can proceed to the next step.</p>
+              <div className="ml-cell-row" role="status">
+                <AnimatedIcon name="check" size={24} label="Cohort created" />
+                <span className="ml-cell">
+                  <b>Cohort &ldquo;{cohortName}&rdquo; created</b>
+                  <small>You can go on to the next step.</small>
+                </span>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="ml-stack" style={{ gap: 16 }}>
+                <TextField
+                  label="Cohort name"
+                  type="text"
+                  value={cohortName}
+                  onChange={(e) => setCohortName(e.target.value)}
+                  placeholder="For example, Cohort January 2027"
+                  required
+                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <TextField label="Start date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+                  <TextField label="End date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+                </div>
+                <TextField
+                  label="Target size"
+                  type="number"
+                  value={targetSize}
+                  onChange={(e) => setTargetSize(Number(e.target.value))}
+                  min={1}
+                  max={500}
+                  help="How many fellows you plan to accept"
+                />
+                {error && <Banner tone="danger">{error}</Banner>}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Cohort Name</label>
-                  <input type="text" value={cohortName} onChange={(e) => setCohortName(e.target.value)}
-                    placeholder="e.g., Cohort 2026 Q1" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
+                  <Button
+                    variant="primary"
+                    onClick={handleCreateCohort}
+                    loading={creating}
+                    disabled={!cohortName || !startDate || !endDate || creating}
+                  >
+                    Create Cohort
+                  </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                    <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                    <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" required />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Target Size</label>
-                  <input type="number" value={targetSize} onChange={(e) => setTargetSize(Number(e.target.value))}
-                    min={1} max={500} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
-                </div>
-                {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
-                <Button onClick={handleCreateCohort} disabled={!cohortName || !startDate || !endDate || creating}>
-                  {creating ? 'Creating...' : 'Create Cohort'}
-                </Button>
               </div>
             )}
-          </Card>
+          </Section>
         )}
 
         {/* Step 2: Challenge Planning */}
         {step === 1 && (
-          <Card>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Challenge Planning</h2>
-            <p className="text-sm text-gray-500 mb-4">Plan the challenges for your cohort. You can create them in detail later from the Challenges page.</p>
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                  <h3 className="font-semibold text-blue-700 text-sm">Screening Challenge</h3>
-                  <p className="text-xs text-blue-600 mt-1">Initial skills assessment for applicants</p>
-                </div>
-                <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
-                  <h3 className="font-semibold text-purple-700 text-sm">Microship Challenge</h3>
-                  <p className="text-xs text-purple-600 mt-1">In-depth project submission</p>
-                </div>
-                <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                  <h3 className="font-semibold text-green-700 text-sm">Track Challenges</h3>
-                  <p className="text-xs text-green-600 mt-1">Role-specific track assignments</p>
-                </div>
+          <Section
+            title="Challenge planning"
+            description="Plan the challenges for your cohort. You can create them in detail later from the Challenges page."
+            className="app-fade"
+          >
+            <div className="ml-stack" style={{ gap: 16 }}>
+              <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+                {CHALLENGE_KINDS.map((c) => (
+                  <div key={c.title} className="rounded-lg border border-line p-4">
+                    <h3 className="text-sm font-semibold text-fg1">{c.title}</h3>
+                    <p className="mt-1 text-sm text-fg2">{c.text}</p>
+                  </div>
+                ))}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Planning Notes</label>
-                <textarea value={challengeNotes} onChange={(e) => setChallengeNotes(e.target.value)}
-                  rows={4} placeholder="Outline your challenge strategy, timelines, and requirements..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none resize-none" />
+              <div className="ml-field">
+                <label className="ml-field__label" htmlFor="challenge-notes">Planning notes</label>
+                <textarea
+                  id="challenge-notes"
+                  className="ml-input"
+                  value={challengeNotes}
+                  onChange={(e) => setChallengeNotes(e.target.value)}
+                  rows={4}
+                  placeholder="Outline your challenge strategy, timelines and requirements"
+                />
               </div>
             </div>
-          </Card>
+          </Section>
         )}
 
         {/* Step 3: Team Formation */}
         {step === 2 && (
-          <Card>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Team Formation</h2>
-            <p className="text-sm text-gray-500 mb-4">Plan team structure. Teams can be created from the Teams page after fellows are accepted.</p>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Team Size</label>
-                  <input type="number" value={teamSize} onChange={(e) => { setTeamSize(Number(e.target.value)); setTeamCount(Math.ceil(targetSize / Number(e.target.value))); }}
-                    min={2} max={10} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Estimated Teams</label>
-                  <div className="flex items-center h-10 px-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-semibold text-gray-900">
-                    {teamCount} teams
-                  </div>
-                </div>
+          <Section
+            title="Team formation"
+            description="Plan the team structure. Teams can be created from the Teams page after fellows are accepted."
+            className="app-fade"
+          >
+            <div className="ml-stack" style={{ gap: 16 }}>
+              <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+                <TextField
+                  label="Team size"
+                  type="number"
+                  value={teamSize}
+                  onChange={(e) => { setTeamSize(Number(e.target.value)); setTeamCount(Math.ceil(targetSize / Number(e.target.value))); }}
+                  min={2}
+                  max={10}
+                />
+                <Metric label="Estimated teams" value={teamCount} note={`For ${targetSize} fellows`} />
               </div>
-              <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-700">
-                Teams will be auto-generated with sprint schedules (6 sprints, 6 meetings each) once fellows are assigned.
-              </div>
+              <Banner tone="info">
+                Teams get a sprint schedule (6 sprints, 6 meetings each) automatically once fellows are assigned.
+              </Banner>
             </div>
-          </Card>
+          </Section>
         )}
 
         {/* Step 4: Review & Launch */}
         {step === 3 && (
-          <Card>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Review & Launch</h2>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <p className="text-xs text-gray-500 uppercase font-medium">Cohort</p>
-                  <p className="text-lg font-semibold text-gray-900 mt-1">{cohortName}</p>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <p className="text-xs text-gray-500 uppercase font-medium">Timeline</p>
-                  <p className="text-lg font-semibold text-gray-900 mt-1">{startDate} to {endDate}</p>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <p className="text-xs text-gray-500 uppercase font-medium">Target Size</p>
-                  <p className="text-lg font-semibold text-gray-900 mt-1">{targetSize} fellows</p>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <p className="text-xs text-gray-500 uppercase font-medium">Teams</p>
-                  <p className="text-lg font-semibold text-gray-900 mt-1">{teamCount} teams of {teamSize}</p>
-                </div>
+          <Section title="Review and launch" description="Check the plan, then set up what comes next." className="app-fade">
+            <div className="ml-stack" style={{ gap: 16 }}>
+              <div className="ml-grid" style={{ ['--min' as string]: '200px' }}>
+                <Metric label="Cohort" value={cohortName || 'Not named'} />
+                <Metric label="Timeline" value={startDate && endDate ? `${day(startDate)} to ${day(endDate)}` : 'Not set'} />
+                <Metric label="Target size" value={targetSize} unit=" fellows" />
+                <Metric label="Teams" value={teamCount} note={`Teams of ${teamSize}`} />
               </div>
 
-              <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-                <h3 className="font-semibold text-green-700">Next Steps</h3>
-                <ul className="mt-2 space-y-1 text-sm text-green-600">
-                  <li>1. Create challenges on the Challenges page</li>
-                  <li>2. Import or add applicants via Bulk Operations</li>
-                  <li>3. Run screening evaluations</li>
-                  <li>4. Accept fellows and form teams</li>
-                  <li>5. Activate the cohort to begin the program</li>
-                </ul>
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-fg1">Next steps</h3>
+                <ol className="divide-y divide-line rounded-lg border border-line">
+                  {NEXT_STEPS.map((t, i) => (
+                    <li key={t} className="flex items-center gap-3 px-4 py-2.5 text-sm text-fg2">
+                      <span className="ml-num text-fg3">{String(i + 1).padStart(2, '0')}</span>
+                      {t}
+                    </li>
+                  ))}
+                </ol>
               </div>
 
-              <div className="flex gap-2">
-                <Button onClick={() => router.push('/challenges')}>
-                  <Flag className="h-4 w-4 mr-1" /> Set Up Challenges
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" iconLeft="flag" onClick={() => router.push('/challenges')}>
+                  Set Up Challenges
                 </Button>
                 <Button variant="secondary" onClick={() => router.push('/cohorts')}>
                   Go to Cohorts
@@ -255,25 +271,23 @@ export default function OnboardingPage() {
                 </Button>
               </div>
             </div>
-          </Card>
+          </Section>
         )}
 
         {/* Navigation */}
         <div className="flex justify-between">
-          <Button
-            size="sm" variant="secondary"
-            disabled={step === 0}
-            onClick={() => setStep(s => s - 1)}
-          >
-            <ChevronLeft className="h-4 w-4 mr-1" /> Back
+          <Button size="sm" variant="ghost" iconLeft="chevron-left" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
+            Back
           </Button>
           {step < STEPS.length - 1 && (
             <Button
               size="sm"
+              variant={step === 0 && !cohortCreated ? 'secondary' : 'primary'}
+              iconRight="chevron-right"
               disabled={!canProceed()}
-              onClick={() => setStep(s => s + 1)}
+              onClick={() => setStep((s) => s + 1)}
             >
-              Next <ChevronRight className="h-4 w-4 ml-1" />
+              Next
             </Button>
           )}
         </div>

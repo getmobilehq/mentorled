@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="_card.css">
+<style>
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.label { font-family: var(--font-mono); font-size: 10px; color: var(--fg3); text-transform: uppercase; letter-spacing: .08em; min-width: 84px; }
+.pill { font-family: var(--font-sans); font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 6px; height: 6px; border-radius: 999px; }
+.chip { font-family: var(--font-sans); font-size: 13px; font-weight: 500; padding: 7px 12px; border-radius: 999px; background: #F4ECDE; color: #3A4148; border: 1px solid #E3D6BF; }
+.chip.on { background: #1B2226; color: #FBF6EE; border-color: #1B2226; }
+</style>
+<div class="row"><div class="label">Status</div>
+  <span class="pill" style="background:#ECFAEE; color:#226C33"><span class="dot" style="background:#3FAE57"></span> Active</span>
+  <span class="pill" style="background:#FFF6E6; color:#71430A"><span class="dot" style="background:#F4A828"></span> In review</span>
+  <span class="pill" style="background:#FDECE7; color:#862C1B"><span class="dot" style="background:#C8412C"></span> Blocked</span>
+  <span class="pill" style="background:#F4ECDE; color:#3A4148"><span class="dot" style="background:#6F7780"></span> Draft</span>
+</div>
+<div class="row"><div class="label">Sprint</div>
+  <span class="pill" style="background:#1B2226; color:#FBF6EE; font-family:var(--font-mono); letter-spacing:.04em">SPR 03 / 06</span>
+  <span class="pill" style="background:#E76F51; color:#fff">Mentor pick</span>
+  <span class="pill" style="background:#F4A828; color:#1B2226">★ Top performer</span>
+  <span class="pill" style="background:#3FAE57; color:#fff">Cohort 12</span>
+</div>
+<div class="row"><div class="label">Skills</div>
+  <span class="chip on">React</span>
+  <span class="chip">TypeScript</span>
+  <span class="chip">Next.js</span>
+  <span class="chip">Figma</span>
+  <span class="chip">Postgres</span>
+  <span class="chip">Agile</span>
+</div>

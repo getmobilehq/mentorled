@@ -1,0 +1,20 @@
+<!-- @dsCard group="Data display" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SprintCard — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+var CA = { name: 'Chinonso A.', initials: 'CA' }, TO = { name: 'Tola Owolabi', initials: 'TO' }, AO = { name: 'Adaeze Okonkwo', initials: 'AO' }, RM = { name: 'Rita Mensah', initials: 'RM' };
+
+mount(h('div', { className: 'ml-pv', style: { maxWidth: 520 } }, h(M.SprintCard, {
+  kicker: 'Sprint 3 of 6', title: 'Booking flow, checkout polish', id: 'SPR-0034',
+  description: 'Tighten the address step, add inline validation, and ship a one-screen review. Pair with Tola (PM) and Adaeze (Eng lead).',
+  progress: 62, progressLabel: '62% complete', meta: '4 days left', members: [CA, TO, AO, RM],
+  action: h(M.Button, { variant: 'link', iconRight: 'arrow-right' }, 'Open Board') })));
+</script>
+</body>
+</html>

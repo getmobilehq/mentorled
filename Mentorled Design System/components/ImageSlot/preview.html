@@ -1,0 +1,16 @@
+<!-- @dsCard group="Data display" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ImageSlot — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv ml-pv-grid', style: { gridTemplateColumns: '260px 180px', alignItems: 'start' } },
+  h(M.ImageSlot, { label: 'Hero illustration', note: 'Mentorlaed-Hero.svg' }),
+  h(M.ImageSlot, { label: 'Artefact preview', ratio: '3 / 2' })));
+</script>
+</body>
+</html>

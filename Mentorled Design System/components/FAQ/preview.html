@@ -1,0 +1,17 @@
+<!-- @dsCard group="Marketing" height=360 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FAQ — preview</title></head>
+<body>
+<div id="root"></div>
+<script>
+var M = window.Mentorled, h = React.createElement;
+var LOGO = "../../assets/Logos/mentorled-logo.svg", LOGO_INK = "../../assets/Logos/Logo_white.svg";
+function mount(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+mount(h('div', { className: 'ml-pv', style: { maxWidth: 820 } }, h(M.FAQ, { items: [
+  { q: 'What is the MentorLed Work-Experience Accelerator?', a: 'The Mentorled Work-Experience Accelerator is a full-time, 12-week remote program designed to give unemployed or junior tech professionals real-world experience by working on live projects under the guidance of experienced mentors.' },
+  { q: 'Who is eligible to apply?', a: 'Unemployed or junior developers, designers, software testers, project managers, or product managers. Recent graduates from bootcamps, self-learning programs, or universities. Individuals committed to full-time participation for 12 weeks.' },
+  { q: 'Is this a paid program?', a: 'No, this is not a paid program, but it provides real-world experience that will significantly boost your employability. Many past participants have secured jobs based on their work during the program.' }] })));
+</script>
+</body>
+</html>
